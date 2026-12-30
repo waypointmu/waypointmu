@@ -328,6 +328,7 @@ func New(o Options) (*Engine, error) {
 	}
 	e := &Engine{o: o, sessions: map[string]*session{}, pending: map[string]WorldSpec{}, devHTTP: map[string]bool{}, done: make(chan struct{}), started: o.Now()}
 	e.data = o.DataDir
+	pkg.SetClientVersion(o.Version) // before the first look at the libraries
 	e.srcNext.Store(uint32(srcNet))
 	e.console = newRing(o.Scrollback)
 	e.caps = display.GUICaps(100, 40, false)

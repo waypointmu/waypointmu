@@ -22,6 +22,7 @@ import (
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/resolve"
 )
 
@@ -255,6 +256,9 @@ type Manager struct {
 func NewManager(o Options) *Manager {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Std.Platform == pkg.ClientPlatform && o.Std.Version != "" {
+		pkg.SetClientVersion(o.Std.Version) // a host that runs packages without the engine of app/engine
 	}
 	return &Manager{o: o, idx: map[string]*worldIndex{}, loaded: map[string]map[string]bool{}, repo: map[string]*repoCache{},
 		busy: map[string]bool{}, lib: OpenLibrary(o.DataDir), acts: OpenActivations(o.DataDir),

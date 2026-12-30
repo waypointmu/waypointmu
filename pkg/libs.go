@@ -83,7 +83,7 @@ type Libs struct {
 }
 
 // LockFile is the libraries of <Home>/packages.json that the engine uses (the entries that are for
-// the engine's platform), by name. It is a view: the index is the file, and holds more (the
+// the engine's platform, or for this client), by name. It is a view: the index is the file, and holds more (the
 // packages that are for one client only, the manifests, every version).
 type LockFile struct {
 	Schema int                  `json:"schema"`
@@ -156,10 +156,10 @@ func (l *Libs) lockPath() string { return filepath.Join(l.Home, gmcpkg.SharedInd
 // legacyLockPath is where earlier versions kept the record of the libraries.
 func (l *Libs) legacyLockPath() string { return filepath.Join(l.Home, "libs.lock") }
 
-// libEntry says whether an index entry is a library the engine uses: one of ours, for the engine's
-// platform (or for every platform). What is for the desktop client alone is not the engine's.
+// libEntry says whether an index entry is a library this program uses: one of ours, for the engine's
+// platform (or for every platform), or for this client at its release (SetClientVersion).
 func libEntry(e gmcpkg.SharedEntry) bool {
-	return strings.HasPrefix(e.ID, LibNamespace) && e.For(gmcpkg.EnginePlatform) && libKind(e.Kind)
+	return strings.HasPrefix(e.ID, LibNamespace) && (e.For(gmcpkg.EnginePlatform) || forClient(e.Targets)) && libKind(e.Kind)
 }
 
 // libKind: a library, or the help (a document pack the clients keep with their libraries). An entry from
@@ -175,7 +175,7 @@ func LibraryRecord(r gmcpkg.Installed) bool {
 	if len(r.Targets) == 0 {
 		return true
 	}
-	return slices.ContainsFunc(r.Targets, func(t gmcpkg.Target) bool { return t.Platform == gmcpkg.EnginePlatform || t.Platform == "any" })
+	return forClient(r.Targets) || slices.ContainsFunc(r.Targets, func(t gmcpkg.Target) bool { return t.Platform == gmcpkg.EnginePlatform || t.Platform == "any" })
 }
 
 func lockOf(home string, e gmcpkg.SharedEntry) LockEntry {
@@ -522,7 +522,7 @@ func (l *Libs) open(ctx context.Context) (*gmcpkg.Manager, Repository, error) {
 	if repo.Location == "" {
 		return nil, repo, ErrNoRepository
 	}
-	cfg := StdConfig(l.Home, repo.Roots)
+	cfg := libConfig(l.Home, repo.Roots)
 	cfg.HTTP, cfg.TrustLocation = l.HTTP, repo.Trust
 	g, err := gmcpkg.OpenManager(cfg)
 	if err != nil {
@@ -911,7 +911,7 @@ func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string,
 	} else if repo, err = ConfiguredRepository(l.Home); err != nil && !errors.Is(err, ErrNoRepository) {
 		return nil, err
 	}
-	cfg := StdConfig(l.Home, repo.Roots)
+	cfg := libConfig(l.Home, repo.Roots)
 	cfg.HTTP, cfg.Shipped = l.HTTP, ids
 	g, err := gmcpkg.OpenManager(cfg)
 	if err != nil {

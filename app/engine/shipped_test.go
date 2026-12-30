@@ -38,7 +38,8 @@ func TestShippedPackagesAreInstalled(t *testing.T) {
 	home, data := t.TempDir(), t.TempDir()
 	start := func() {
 		r := &recorder{}
-		e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: data, NoRC: true})
+		// a release number: cairn-gtf targets clients from 0.4.7
+		e, err := New(Options{Emit: r, Version: "0.5.0", Home: home, DataDir: data, NoRC: true})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14,7 +14,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/paths"
@@ -38,6 +40,41 @@ func ReleaseVersion(v string) string {
 		return StdPlatformVersion
 	}
 	return r.String()
+}
+
+// ClientPlatform is what a WaypointMU client (desktop, terminal, web or phone) is to a package's
+// targets, beside the engine it embeds: the clients share one version line.
+const ClientPlatform = "waypointmu-client"
+
+var clientRelease atomic.Value // string: this program's release as a client, "" when it is none
+
+// SetClientVersion says this program is a WaypointMU client of version v, so that libraries
+// (Libs) also resolve and load what targets ClientPlatform at that release (ReleaseVersion; a
+// development build is StdPlatformVersion). Call it before the first use of Libs. "" is no client:
+// only what targets the engine fits.
+func SetClientVersion(v string) {
+	if v != "" {
+		v = ReleaseVersion(v)
+	}
+	clientRelease.Store(v)
+}
+
+// forClient reports whether one of targets names this client at its release.
+func forClient(targets []gmcpkg.Target) bool {
+	v, _ := clientRelease.Load().(string)
+	return v != "" && slices.ContainsFunc(targets, func(t gmcpkg.Target) bool {
+		return t.Platform == ClientPlatform && gmcpkg.InRange(v, t.Versions)
+	})
+}
+
+// libConfig is StdConfig as libraries are resolved and installed: a client also takes what
+// targets it (SetClientVersion), which the package manager decides by its own platform.
+func libConfig(home string, roots []gmcpkg.Object) gmcpkg.Config {
+	cfg := StdConfig(home, roots)
+	if v, _ := clientRelease.Load().(string); v != "" {
+		cfg.Layers[ClientPlatform] = v
+	}
+	return cfg
 }
 
 // stdMudletVersion is the Mudlet the engine's compatibility layer stands in for
