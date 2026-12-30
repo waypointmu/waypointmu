@@ -979,7 +979,11 @@ func (e *Engine) zombie(s *session) {
 	e.gplusClose(s.id())
 	e.gm.Drop(s.id())
 	e.publish(s)
-	e.in.WorldClosed(s.id())
+	// A temporary world in front stays, with its history (/recall), until another comes to the
+	// front or its tab is closed, as in TF.
+	if s != e.fg {
+		e.in.WorldClosed(s.id())
+	}
 }
 
 // forget removes an ended session (the window dismissed its tab).
@@ -1001,6 +1005,7 @@ func (e *Engine) forget(s *session) {
 		e.emitEvent("", "foreground", "foreground", map[string]any{"session": ""})
 	}
 	e.emitOnce(s.id(), "session-removed", map[string]any{"id": s.id()})
+	e.in.WorldClosed(s.id())
 }
 
 // foreground brings s to the front (nil: the console).
@@ -1008,6 +1013,7 @@ func (e *Engine) foreground(s *session, quiet bool) {
 	if e.fg == s {
 		return
 	}
+	old := e.fg
 	e.fg = s
 	e.statusDirty = true // the status bar shows the new foreground world's fields
 	name := ""
@@ -1020,6 +1026,9 @@ func (e *Engine) foreground(s *session, quiet bool) {
 	e.menuFocus(name) // its world menus show, another world's hide (menus.go)
 	if e.xworld == "" {
 		e.in.SetWorld(name) // TF's current world is the foreground one for typed commands (/log -w, /recall)
+	}
+	if old != nil && old.dead() {
+		e.in.WorldClosed(old.id()) // zombie kept a temporary world for as long as it was in front
 	}
 	e.emitEvent("", "foreground", "foreground", map[string]any{"session": name})
 	if !quiet {
