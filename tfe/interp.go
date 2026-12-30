@@ -26,6 +26,8 @@ type Interp struct {
 	holdPrompts bool            // a PROMPT event is running: what it says of the prompt waits
 	heldPrompts []engine.Output
 	dropLine    string // one line of the engine's output not to show (seams.Disconnect)
+	reported    string // that line while the host reports the close itself: not to record twice
+	reportedIn  string // the world whose history the engine records it in
 	more        map[string]MoreState
 	origins     map[string]int // restriction levels set by SetOriginRestriction
 	worldIDs    bool

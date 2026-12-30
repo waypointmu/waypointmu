@@ -90,6 +90,7 @@ func (e *Engine) worldRenamed(old, newName string) {
 	if old == "" || newName == "" || old == newName {
 		return
 	}
+	e.renameKept(old, newName)
 	var errs []error
 	note := func(what string, err error) {
 		if err != nil {

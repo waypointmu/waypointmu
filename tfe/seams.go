@@ -242,7 +242,13 @@ func (s seams) Disconnect(world string) (bool, error) {
 	if !ok {
 		return false, engine.ErrUnsupported
 	}
-	if err := h.Disconnect(world); err != nil {
+	// The engine records its own "closed" line although it is not shown: the host's copy of it
+	// must not go into the same histories again.
+	s.in.reported, s.in.reportedIn = "% Connection to "+world+" closed.", s.in.e.Context().Name
+	err := h.Disconnect(world)
+	line := s.in.reported
+	s.in.reported, s.in.reportedIn = "", ""
+	if err != nil {
 		if _, known := s.in.World(world); !known && !strings.Contains(world, "#") {
 			return false, nil // "Not connected to NAME", as for any world with no connection
 		}
@@ -250,7 +256,7 @@ func (s seams) Disconnect(world string) (bool, error) {
 	}
 	// The host reports the close itself (on the world's own screen, however it was closed), so
 	// the line the engine prints for /dc is dropped.
-	s.in.dropLine = "% Connection to " + world + " closed."
+	s.in.dropLine = line
 	return true, nil
 }
 

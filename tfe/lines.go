@@ -109,7 +109,7 @@ func (in *Interp) LimitFilter(world string) func(line, attrs string) bool {
 
 // RecordLocalLine puts a line of the client's own in the local history.
 func (in *Interp) RecordLocalLine(line string) {
-	if in.showing > 0 {
+	if in.showing > 0 || line == in.reported {
 		return
 	}
 	in.e.RecordHistory(engine.HistoryID{Kind: engine.HistoryLocal}, engine.HistoryLine{Text: line, Time: time.Now()})
@@ -128,6 +128,9 @@ func (in *Interp) RecordWorldLineStyled(world, line, attrs string, styled any) {
 func (in *Interp) RecordWorldLineAt(world, line, attrs string, display any, t time.Time) {
 	if p := in.pending; p != nil && strings.EqualFold(p.world, world) && p.text == line {
 		p.v, in.pending = display, nil
+		return
+	}
+	if line == in.reported && strings.EqualFold(world, in.reportedIn) {
 		return
 	}
 	if in.showing > 0 { // one of the engine's own lines (a connection message): already in the histories

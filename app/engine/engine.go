@@ -215,6 +215,10 @@ type Engine struct {
 	data       string      // the data folder (Options.DataDir)
 	screens    screenState // packages' screens (screens.go)
 
+	// the passwords the application keeps (savedpassword.go): by TF world name, and the lookup
+	kept          map[string]keptPassword
+	savedPassword func(world string) (password, inFile string, ok bool)
+
 	// loop-owned
 	sessions     map[string]*session
 	screenReader atomic.Bool                          // tell games a screen reader is used (MTTS bit 64): new connections, and live ones when it changes
@@ -372,6 +376,8 @@ func New(o Options) (*Engine, error) {
 	e.retireLibs()      // extensions.go: libraries that no longer exist
 	e.seedShippedLibs() // shipped.go: the libraries that came with the client, before anything looks for them
 	e.newBoot()         // /lib, /wpask, /wpstate, %wpstate_*
+	// savedpassword.go: no file gets a password the application keeps
+	e.in.SaveWorldPasswords(e.saveWorldPassword)
 	// the loop is not running yet: New is still the only goroutine touching the interpreter
 	if err := e.hub.Attach(e.gh, head.Info{Role: head.Local, Display: e.caps}); err != nil {
 		return nil, err

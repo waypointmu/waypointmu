@@ -54,8 +54,24 @@ func NewService(e *engine.Engine, cfg *config.Store, sec Secrets) *Service {
 			return err
 		})
 		e.SetConnectionSaver(func(n engine.ConnectionNote) (bool, error) { return saveConnection(cfg, n) })
+		if sec != nil {
+			e.SetSavedPasswords(func(name string) (string, string, bool) { return savedPassword(cfg, sec, name) })
+		}
 	}
 	return &Service{eng: e, cfg: cfg, sec: sec}
+}
+
+// savedPassword is the password Secrets holds for the saved world with the TF name name, and the
+// one the world file holds for it.
+func savedPassword(cfg *config.Store, sec Secrets, name string) (password, inFile string, ok bool) {
+	for _, w := range cfg.Worlds() {
+		if !strings.EqualFold(config.TFWorldName(w.Name), name) || w.Login == nil || !w.Login.HasPassword {
+			continue
+		}
+		pw, err := sec.Get(WorldKey(w.ID))
+		return pw, cfg.FilePassword(w.ID), err == nil && pw != ""
+	}
+	return "", "", false
 }
 
 // saveConnection keeps what a connection showed about a saved world.
@@ -151,6 +167,7 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 			if w.Login.HasPassword {
 				if pw, err := s.sec.Get(WorldKey(w.ID)); err == nil {
 					spec.Password = pw
+					s.eng.KeepPassword(engine.WorldName(spec), pw, s.cfg.FilePassword(w.ID))
 				} else {
 					slog.Warn("world password", "world", w.Name, "err", err)
 				}

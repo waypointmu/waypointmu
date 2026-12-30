@@ -112,7 +112,11 @@ func (e *Engine) cmdCharset(args string) {
 	}
 	if !save {
 		in := s.info()
-		e.echo("% charset: " + in.Charset + " (" + charsetSourceText(in.CharsetSource) + ") for this connection")
+		how, lasts := charsetSourceText(in.CharsetSource), " for this connection"
+		if strings.HasSuffix(how, lasts) {
+			lasts = "" // "chosen for this connection" says it already
+		}
+		e.echo("% charset: " + in.Charset + " (" + how + ")" + lasts)
 		return
 	}
 	enc := gnet.CharsetAuto
