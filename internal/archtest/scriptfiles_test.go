@@ -32,7 +32,7 @@ var opensFiles = func() map[string]string {
 		"startup: engine paths and the player's start mode, never a script's name":                       {"lang/tf/boot/commands.go:migrate", "lang/tf/boot/mode.go:Entry", "lang/tf/boot/mode.go:EntryFile", "lang/tf/boot/mode.go:readable"},
 		"writes the library the program carries into the engine's data folder":                           {"tfe/gtflib/gtflib.go:Install", "tfe/gtflib/gtflib.go:write"},
 		"only where no view was given (New without WithFS): the disk is the view":                        {"tfe/interp.go:LoadProgramFile", "tfe/interp.go:readFile"},
-		"/sh and /quote !: the interpreter's lanes and the application's Policy are asked first":         {"tfe/seams.go:Shell"},
+		"/sh and /quote !: the interpreter's lanes and the application's Policy are asked first":         {"tfe/shell_other.go:shellCommand", "tfe/shell_windows.go:shellCommand"},
 		"only looks; the file is then loaded through the interpreter's view":                             {"lang/tf/pkgrun.go:LoadTF", "lang/tf/worlds.go:SaveFile"},
 		"a picture of the world's own Mudlet folder or a linked package, checked with symlinks resolved": {"app/engine/mudlet.go:MudletFile", "app/engine/mudlet.go:inLinkedPackage"},
 		"panel layouts in the engine's folder, under cleaned names":                                      {"app/engine/panels.go:LoadLayout", "app/engine/panels.go:SaveLayout"},
