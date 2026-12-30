@@ -21,10 +21,10 @@
 /if (gtf_cs_re_option =~ "") /test gtf_cs_re_option := "(?<![0-9a-z])(?<!big-)(?<!big )(?<!utf-)(?<!koi-)(?<!koi8-)\\[?([0-9][0-9]?)\\]? *(?:[).:=-]| for ) *"%; /endif
 /if (gtf_cs_re_utf8 =~ "") /test gtf_cs_re_utf8 := "^utf-?8(?![a-z0-9])"%; /endif
 /if (gtf_cs_re_koi8 =~ "") /test gtf_cs_re_koi8 := "^koi-?8(-?r)?(?![a-z0-9])"%; /endif
-/if (gtf_cs_re_gbk =~ "") /test gtf_cs_re_gbk := "^gbk?(?![a-z0-9])"%; /endif
+/if (gtf_cs_re_gbk =~ "") /test gtf_cs_re_gbk := "^(gbk?|gb ?2312|gb18030)(?![a-z0-9])"%; /endif
 /if (gtf_cs_re_hint =~ "") /test gtf_cs_re_hint := "(?<![a-z])(?:enter|return|default) *(?:=|:|is|for)? *[0-9][0-9]?(?![0-9]) *(?:[\\])>]|(?=[:?>]? *$))"%; /endif
 /if (gtf_cs_re_range =~ "") /test gtf_cs_re_range := "[\\[(] *[0-9][0-9]? *- *[0-9][0-9]? *[\\])]"%; /endif
-/if (gtf_cs_re_ask =~ "") /test gtf_cs_re_ask := "charset|character set|code ?page|encoding|keytable|kodirov|select one|you select"%; /endif
+/if (gtf_cs_re_ask =~ "") /test gtf_cs_re_ask := "charset|character set|code ?page|encoding|keytable|kodirov|choose|select one|you select"%; /endif
 /if (gtf_cs_re_big5 =~ "") /test gtf_cs_re_big5 := "big-?5"%; /endif
 /if (gtf_cs_re_big5_yesno =~ "") /test gtf_cs_re_big5_yesno := "[\\[(] *(?:y|yes) *[/|] *(?:n|no) *[\\])]"%; /endif
 /if (gtf_cs_re_big5_using =~ "") /test gtf_cs_re_big5_using := "using|font|code"%; /endif
