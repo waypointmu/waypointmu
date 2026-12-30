@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A password typed while the game has echo off is sent but never kept: not in TF's input history
@@ -37,7 +37,7 @@ func TestEchoOffInputNotRecorded(t *testing.T) {
 	var hist, recall []string
 	_ = e.Do(func() {
 		hist = e.in.InputHistory()
-		recall = e.in.HistoryLines(gtfparser.HistInput, "")
+		recall = e.in.HistoryLines(tfe.HistInput, "")
 	})
 	if strings.Contains(strings.Join(append(hist, recall...), "\n"), "hunter2secret") {
 		t.Fatalf("the password was recorded: %q %q", hist, recall)

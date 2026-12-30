@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // tlscheck.go is the certificate policy of TLS worlds (waypointmu/net/certpin). TinyFugue never checks a
@@ -92,7 +92,7 @@ func (e *Engine) acceptedFor(world, host, port string) string {
 }
 
 // tlsCheck is the check for a connection to w. Loop only; the dialer runs it.
-func (e *Engine) tlsCheck(w gtfparser.WorldInfo) *certpin.Check {
+func (e *Engine) tlsCheck(w tfe.WorldInfo) *certpin.Check {
 	m := e.tls.modes[w.Name]
 	if m == certpin.ModeInsecure {
 		return &certpin.Check{Mode: m, Host: w.Host}

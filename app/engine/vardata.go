@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // vardata.go: the engine's central item registry and event bus (design note 34). An item is a
@@ -43,6 +43,7 @@ type varBus struct {
 	next   int
 	worlds map[string]map[string]VarValue // world key -> item name -> value
 	decl   map[string]VarKind             // topic -> the kind a set must have
+	in     *tfe.Interp                    // knows the types of TinyFugue's special variables
 }
 
 // matchVar reports whether name is selected by pattern: an exact name, or a prefix with a trailing "*".
@@ -89,7 +90,7 @@ func (b *varBus) itemKind(topic string) (VarKind, bool) {
 		return k, true
 	}
 	if name, ok := strings.CutPrefix(topic, "var."); ok {
-		if kind, enum, special := gtfparser.SpecialVarInfo(name); special {
+		if kind, enum, special := b.in.SpecialVarInfo(name); special {
 			switch {
 			case kind == "int" || kind == "pos":
 				return KindInt, true

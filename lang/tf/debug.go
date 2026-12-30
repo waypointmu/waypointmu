@@ -8,47 +8,62 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/lang"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // DebugAgent is the TF context's debugger (docs/design/24-execution-contexts.md, sections 3 and
 // 4.2): it traces macro calls and commands, serves logpoints, and reports breakpoints on macros,
-// commands and statement rows. TF has no suspension, so until phase P3 a TF breakpoint cannot
-// pause: it logs "[would pause]" with the frame's parameters and locals. Its methods run on the
-// engine loop.
+// commands and statement rows. It attaches to the script engine's debugger while there is
+// something to watch. A breakpoint, step or pause holds a run the client gave to the engine's
+// queue: a typed line, a game line, a key, a timer. Where a run cannot be held (a nested or
+// direct call) it logs "[would pause]". Its methods run on the engine loop.
+//
+// Attaching is a Go call of the host's: no script can reach it.
 type DebugAgent struct {
-	in  *gtfparser.Interp
+	in  *tfe.Interp
 	srv *debug.Server
 	now func() time.Time
 
 	bps      []debug.Breakpoint
+	ids      map[int]*debug.Breakpoint // the engine's breakpoint numbers
 	hits     debug.Hits
 	trace    debug.TraceSpec
 	pauseReq bool
 	calls    []time.Time
+	dbg      *engine.Debugger
 	hooked   bool
+	held     *debug.PausedParams // the stopped run
+	told     bool                // the server knows
 }
 
 // NewDebugAgent makes the TF agent for in and registers it with srv; Close unregisters it.
-func NewDebugAgent(in *gtfparser.Interp, srv *debug.Server) *DebugAgent {
+func NewDebugAgent(in *tfe.Interp, srv *debug.Server) *DebugAgent {
 	a := &DebugAgent{in: in, srv: srv, now: srv.Now, hits: debug.Hits{}}
 	srv.Register(a)
 	return a
 }
 
-// Close takes the hook out and unregisters the agent.
+// Close takes the hooks out and unregisters the agent.
 func (a *DebugAgent) Close() {
-	if a.hooked {
-		a.in.SetDebugHook(nil)
-		a.hooked = false
-	}
+	a.detach()
 	a.srv.Unregister(a)
 }
 
-// whyNoPause is the reason a TF breakpoint only logs before P3.
-const whyNoPause = "TF cannot pause until execution contexts run on their own goroutines (phase P3)"
+func (a *DebugAgent) detach() {
+	if a.dbg != nil {
+		a.dbg.Detach()
+	}
+	a.dbg, a.hooked = nil, false
+	a.in.SetPauseHook(nil)
+	if a.held != nil {
+		a.release()
+		a.in.Pump() // detaching lets the run go on
+	}
+}
 
 func (a *DebugAgent) Context() string { return "tf" }
 func (a *DebugAgent) Lang() string    { return "tf" }
@@ -60,7 +75,7 @@ func (a *DebugAgent) Scripts() []debug.Script {
 			continue
 		}
 		out = append(out, debug.Script{ID: "tf:macro/" + m.Name, Ctx: "tf", Lang: "tf", Name: m.Name,
-			Lines: len(gtfparser.SplitBody(m.Body))})
+			Lines: len(tfe.SplitBody(m.Body))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
@@ -75,7 +90,7 @@ func (a *DebugAgent) Source(id string) (debug.Source, error) {
 	if m == nil {
 		return debug.Source{}, debug.Errorf(debug.ErrNotFound, "no macro %s", name)
 	}
-	return debug.Source{Script: id, Text: m.Body, Rows: gtfparser.SplitBody(m.Body)}, nil
+	return debug.Source{Script: id, Text: m.Body, Rows: tfe.SplitBody(m.Body)}, nil
 }
 
 func (a *DebugAgent) SetBreakpoints(bps []debug.Breakpoint) {
@@ -89,177 +104,269 @@ func (a *DebugAgent) SetTrace(t debug.TraceSpec) {
 	a.rehook()
 }
 
+// rehook attaches or detaches the engine's debugger and gives it what is watched.
 func (a *DebugAgent) rehook() {
-	want := len(a.bps) > 0 || a.trace.On(debug.TraceTFMacro) || a.trace.On(debug.TraceTFCommand) || a.pauseReq
-	if want == a.hooked {
+	var kinds lang.TraceKind
+	if a.trace.On(debug.TraceTFMacro) {
+		kinds |= lang.TraceMacro
+	}
+	if a.trace.On(debug.TraceTFCommand) {
+		kinds |= lang.TraceCommand
+	}
+	if len(a.bps) == 0 && kinds == 0 && !a.pauseReq && a.held == nil {
+		a.detach()
 		return
 	}
-	a.hooked = want
-	if want {
-		a.in.SetDebugHook(a.hook)
-	} else {
-		a.in.SetDebugHook(nil)
+	if a.dbg == nil {
+		d, err := a.in.Engine().AttachDebugger(lang.Viewer{Name: "devtools"}, engine.DebugHooks{
+			DebugHooks: lang.DebugHooks{Stop: a.stop, Trace: a.traced}})
+		if err != nil {
+			a.in.Warnf("the TF debugger cannot attach: %v", err)
+			return
+		}
+		a.dbg, a.hooked = d, true
+		a.in.SetPauseHook(a.notifyPaused)
+	}
+	a.dbg.Trace(kinds, "")
+	a.dbg.ClearBreakpoints()
+	a.ids = map[int]*debug.Breakpoint{}
+	for i := range a.bps {
+		bp := &a.bps[i]
+		var b lang.Breakpoint
+		switch {
+		case bp.TFMacro != nil:
+			b = lang.Breakpoint{Kind: lang.BreakMacro, Name: bp.TFMacro.Name}
+		case bp.TFCommand != nil:
+			b = lang.Breakpoint{Kind: lang.BreakCommand, Name: bp.TFCommand.Name}
+		case bp.Location != nil && bp.Location.Row != nil:
+			name, ok := strings.CutPrefix(bp.Location.Script, "tf:macro/")
+			if !ok {
+				continue
+			}
+			b = lang.Breakpoint{Kind: lang.BreakRow, Name: name, Row: *bp.Location.Row}
+		default:
+			continue
+		}
+		if set, err := a.dbg.SetBreakpoint(b); err == nil {
+			a.ids[set.ID] = bp
+		}
 	}
 }
 
-// Pause makes the next TF statement report where it would pause.
+// Pause stops the next TF statement that can be stopped.
 func (a *DebugAgent) Pause() error {
 	a.pauseReq = true
 	a.rehook()
+	if a.dbg != nil {
+		a.dbg.Pause()
+	}
 	return nil
 }
 
-func (a *DebugAgent) Resume(debug.StepMode) error {
-	return debug.Errorf(debug.ErrNotPaused, "TF is not paused (%s)", whyNoPause)
-}
-func (a *DebugAgent) Abort() bool { return false }
-func (a *DebugAgent) Stack() ([]debug.Frame, error) {
-	return nil, debug.Errorf(debug.ErrNotPaused, "TF is not paused")
-}
-func (a *DebugAgent) Scopes(int) ([]debug.Scope, error) {
-	return nil, debug.Errorf(debug.ErrNotPaused, "TF is not paused")
-}
-func (a *DebugAgent) Eval(int, string) devtools.Result {
-	return devtools.Result{Lang: "tf", Error: &devtools.ScriptError{Message: "TF is not paused"}}
+func (a *DebugAgent) notPaused() error {
+	return debug.Errorf(debug.ErrNotPaused, "TF is not paused")
 }
 
-func (a *DebugAgent) hook(ev *gtfparser.DebugEvent) gtfparser.DebugAction {
-	switch ev.Kind {
-	case gtfparser.DebugCall:
-		if a.trace.On(debug.TraceTFMacro) {
-			a.calls = append(a.calls, a.now())
-			if a.trace.Match(ev.Macro) {
-				a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFMacro, Phase: debug.PhaseCall,
-					Name: ev.Macro, Depth: ev.Depth, Args: ev.Stmt, Where: ev.Cause})
-			}
-		}
-		for i := range a.bps {
-			if bp := &a.bps[i]; bp.TFMacro != nil && strings.EqualFold(bp.TFMacro.Name, ev.Macro) {
-				a.hit(bp, ev)
-			}
-		}
-	case gtfparser.DebugReturn:
-		if a.trace.On(debug.TraceTFMacro) {
-			var dur time.Duration
-			if n := len(a.calls); n > 0 {
-				dur = a.now().Sub(a.calls[n-1])
-				a.calls = a.calls[:n-1]
-			}
-			if a.trace.Match(ev.Macro) {
-				a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFMacro, Phase: debug.PhaseReturn,
-					Name: ev.Macro, Depth: ev.Depth, Dur: dur.Microseconds(), Result: ev.Result.String()})
-			}
-		}
-	case gtfparser.DebugStmt:
-		cmd := commandName(ev.Stmt)
-		if a.trace.On(debug.TraceTFCommand) && cmd != "" && a.trace.Match(cmd) {
-			a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFCommand, Phase: debug.PhaseInstant,
-				Name: cmd, Depth: ev.Depth, Args: ev.Stmt, Where: where(ev)})
-		}
-		if a.pauseReq {
-			a.pauseReq = false
-			a.rehook()
-			a.srv.NotifyLogpoint(a, debug.LogpointParams{Frame: a.frame(ev), WouldPause: true, Why: whyNoPause,
-				Text: ev.Stmt, Scopes: a.scopes()})
-		}
-		for i := range a.bps {
-			bp := &a.bps[i]
-			switch {
-			case bp.TFCommand != nil && cmd != "" && strings.EqualFold(strings.TrimPrefix(bp.TFCommand.Name, "/"), cmd):
-				a.hit(bp, ev)
-			case bp.Location != nil && bp.Location.Row != nil && ev.Row >= 0 && *bp.Location.Row == ev.Row &&
-				bp.Location.Script == "tf:macro/"+ev.Macro:
-				a.hit(bp, ev)
-			}
+// release forgets the held run.
+func (a *DebugAgent) release() {
+	a.held = nil
+	if a.told {
+		a.told = false
+		a.srv.NotifyResumed(a)
+	}
+}
+
+func (a *DebugAgent) Resume(m debug.StepMode) error {
+	if a.held == nil {
+		return a.notPaused()
+	}
+	mode := engine.Continue
+	switch m {
+	case debug.StepInto:
+		mode = engine.StepInto
+	case debug.StepOver:
+		mode = engine.StepOver
+	case debug.StepOut:
+		mode = engine.StepOut
+	}
+	if err := a.dbg.Resume(mode); err != nil {
+		return debug.Errorf(debug.ErrNotPaused, "%v", err)
+	}
+	a.release()
+	a.in.Pump() // may stop again
+	return nil
+}
+
+// Abort ends the held run.
+func (a *DebugAgent) Abort() bool {
+	if a.held == nil {
+		return false
+	}
+	a.dbg.Abort()
+	a.release()
+	a.in.Pump()
+	return true
+}
+
+func (a *DebugAgent) Stack() ([]debug.Frame, error) {
+	if a.held == nil {
+		return nil, a.notPaused()
+	}
+	return a.held.Frames, nil
+}
+
+func (a *DebugAgent) Scopes(n int) ([]debug.Scope, error) {
+	if a.held == nil {
+		return nil, a.notPaused()
+	}
+	return a.scopes(n), nil
+}
+
+func (a *DebugAgent) Eval(n int, expr string) devtools.Result {
+	res := devtools.Result{Lang: "tf", Code: expr}
+	if a.held == nil {
+		res.Error = &devtools.ScriptError{Message: "TF is not paused"}
+		return res
+	}
+	v, err := a.dbg.Eval(n, expr)
+	if err != nil {
+		res.Error = &devtools.ScriptError{Message: err.Error()}
+		return res
+	}
+	res.Values = []devtools.Value{value(v.Type, v.Value)}
+	return res
+}
+
+func value(typ, text string) devtools.Value {
+	if typ == "int" || typ == "float" {
+		return devtools.Value{Type: "number", Text: text}
+	}
+	return devtools.Value{Type: "string", Text: devtools.Quote(text)}
+}
+
+// stop is a statement the engine would pause at.
+func (a *DebugAgent) stop(ev lang.StopEvent) lang.DebugAction {
+	var breaks []string
+	for _, id := range ev.Hits {
+		if bp := a.ids[id]; bp != nil && a.hit(bp, ev.Frame) {
+			breaks = append(breaks, bp.ID)
 		}
 	}
-	return gtfparser.DebugContinue
+	if ev.Reason == "pause" {
+		a.pauseReq = false
+	}
+	if len(breaks) == 0 && ev.Reason == "breakpoint" {
+		return lang.DebugContinue
+	}
+	if !ev.CanPause {
+		p := debug.LogpointParams{Frame: frame(ev.Frame), WouldPause: true, Why: ev.WhyNot,
+			Text: ev.Frame.Statement, Scopes: a.scopes(0)}
+		if len(breaks) > 0 {
+			p.BP = breaks[0]
+		}
+		a.srv.NotifyLogpoint(a, p)
+		return lang.DebugContinue
+	}
+	a.held = &debug.PausedParams{Reason: ev.Reason, Breakpoints: breaks}
+	return lang.DebugPause
 }
 
-func (a *DebugAgent) hit(bp *debug.Breakpoint, ev *gtfparser.DebugEvent) {
+// notifyPaused tells the server of a run the engine now holds.
+func (a *DebugAgent) notifyPaused() {
+	if a.held == nil || a.told {
+		return
+	}
+	for i, f := range a.dbg.Frames() {
+		x := frame(f)
+		x.Index = i
+		a.held.Frames = append(a.held.Frames, x)
+	}
+	a.told = true
+	a.srv.NotifyPaused(a, *a.held)
+}
+
+func (a *DebugAgent) traced(ev lang.TraceEvent) {
+	switch {
+	case ev.Kind == "tf.macro" && ev.Phase == "call":
+		a.calls = append(a.calls, a.now())
+		if a.trace.Match(ev.Name) {
+			a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFMacro, Phase: debug.PhaseCall,
+				Name: ev.Name, Depth: ev.Depth, Args: strings.Join(ev.Args, " ")})
+		}
+	case ev.Kind == "tf.macro" && ev.Phase == "return":
+		var dur time.Duration
+		if n := len(a.calls); n > 0 {
+			dur = a.now().Sub(a.calls[n-1])
+			a.calls = a.calls[:n-1]
+		}
+		if a.trace.Match(ev.Name) {
+			a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFMacro, Phase: debug.PhaseReturn,
+				Name: ev.Name, Depth: ev.Depth, Dur: dur.Microseconds(), Result: ev.Result})
+		}
+	case ev.Kind == "tf.command":
+		name := strings.ToLower(strings.TrimLeft(ev.Name, "/!@"))
+		if a.trace.Match(name) {
+			a.srv.NotifyTrace(debug.TraceEvent{Ctx: "tf", Kind: debug.TraceTFCommand, Phase: debug.PhaseInstant,
+				Name: name, Depth: ev.Depth, Args: ev.Text})
+		}
+	}
+}
+
+// hit runs a breakpoint that was reached: a logpoint logs, and true says the run is to stop.
+func (a *DebugAgent) hit(bp *debug.Breakpoint, at lang.Frame) bool {
 	if bp.Condition != "" {
-		v, err := a.in.DebugEval(0, bp.Condition)
-		if err != nil || !v.Truth() {
-			return
+		v, err := a.dbg.Eval(0, bp.Condition)
+		if err != nil || v.Value == "" || v.Value == "0" {
+			return false
 		}
 	}
 	if !a.hits.Hit(bp) {
-		return
+		return false
 	}
-	p := debug.LogpointParams{BP: bp.ID, Frame: a.frame(ev)}
-	if bp.IsLogpoint() {
-		text, err := a.in.DebugExpand(0, bp.LogMessage)
-		if err != nil {
-			text = bp.LogMessage + " (" + err.Error() + ")"
-		}
-		p.Text = text
-	} else {
-		p.WouldPause, p.Why, p.Text, p.Scopes = true, whyNoPause, ev.Stmt, a.scopes()
+	if !bp.IsLogpoint() {
+		return true
 	}
-	a.srv.NotifyLogpoint(a, p)
+	text, err := a.dbg.Expand(0, bp.LogMessage)
+	if err != nil {
+		text = bp.LogMessage + " (" + err.Error() + ")"
+	}
+	a.srv.NotifyLogpoint(a, debug.LogpointParams{BP: bp.ID, Frame: frame(at), Text: text})
+	return false
 }
 
-func (a *DebugAgent) frame(ev *gtfparser.DebugEvent) debug.Frame {
-	f := debug.Frame{Lang: "tf", Name: ev.Macro, Stmt: ev.Stmt}
-	if ev.Macro != "" {
-		f.Script = "tf:macro/" + ev.Macro
+func frame(at lang.Frame) debug.Frame {
+	f := debug.Frame{Lang: "tf", Name: at.Name, Stmt: at.Statement, Script: at.Script}
+	if at.Name != "" {
+		f.Script = "tf:macro/" + at.Name
 	}
-	if ev.Row >= 0 && ev.Kind == gtfparser.DebugStmt {
-		r := ev.Row
-		f.Row = &r
-	}
+	r := at.Row
+	f.Row = &r
 	return f
 }
 
-// scopes are the innermost frame's parameters and /let locals as trees.
-func (a *DebugAgent) scopes() []debug.Scope {
-	fr := a.in.DebugFrames()
-	if len(fr) == 0 {
+// scopes are frame n's parameters and /let locals as trees.
+func (a *DebugAgent) scopes(n int) []debug.Scope {
+	ss, err := a.dbg.Scopes(n)
+	if err != nil {
 		return nil
 	}
-	f := fr[0]
-	params := devtools.Value{Type: "object", Text: strconv.Itoa(len(f.Params)) + " params"}
-	params.Children = append(params.Children, devtools.Field{Key: "%*", Value: devtools.Value{Type: "string", Text: devtools.Quote(f.Args)}})
-	params.Children = append(params.Children, devtools.Field{Key: "%#", Value: devtools.Value{Type: "number", Text: strconv.Itoa(len(f.Params))}})
-	for i, p := range f.Params {
-		params.Children = append(params.Children, devtools.Field{Key: "%" + strconv.Itoa(i+1), Value: devtools.Value{Type: "string", Text: devtools.Quote(p)}})
+	var out []debug.Scope
+	for _, s := range ss {
+		if s.Kind != "tf-params" && s.Kind != "tf-locals" {
+			continue
+		}
+		v := devtools.Value{Type: "object", Text: strconv.Itoa(len(s.Vars)) + " " + strings.TrimPrefix(s.Kind, "tf-")}
+		for _, x := range s.Vars {
+			typ, text := "string", devtools.Quote(x.Value)
+			if x.Type == "int" || x.Type == "float" {
+				typ, text = "number", x.Value
+			}
+			if s.Kind == "tf-locals" {
+				typ, text = "string", devtools.Quote(x.Value)
+			}
+			v.Children = append(v.Children, devtools.Field{Key: x.Name, Value: devtools.Value{Type: typ, Text: text}})
+		}
+		out = append(out, debug.Scope{Kind: s.Kind, Value: v})
 	}
-	for i, c := range f.Captures {
-		params.Children = append(params.Children, devtools.Field{Key: "%P" + strconv.Itoa(i), Value: devtools.Value{Type: "string", Text: devtools.Quote(c)}})
-	}
-	locals := devtools.Value{Type: "object", Text: strconv.Itoa(len(f.Locals)) + " locals"}
-	keys := make([]string, 0, len(f.Locals))
-	for k := range f.Locals {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		locals.Children = append(locals.Children, devtools.Field{Key: k, Value: devtools.Value{Type: "string", Text: devtools.Quote(f.Locals[k])}})
-	}
-	return []debug.Scope{{Kind: "tf-params", Value: params}, {Kind: "tf-locals", Value: locals}}
-}
-
-func where(ev *gtfparser.DebugEvent) string {
-	if ev.Macro == "" {
-		return ""
-	}
-	if ev.Row >= 0 {
-		return ev.Macro + " row " + strconv.Itoa(ev.Row)
-	}
-	return ev.Macro
-}
-
-// commandName is a statement's command without the slash ("send" for "/send -w x hi"), "" for
-// text sent to a world.
-func commandName(stmt string) string {
-	s := strings.TrimLeft(stmt, " \t")
-	if !strings.HasPrefix(s, "/") || strings.HasPrefix(s, "//") {
-		return ""
-	}
-	s = strings.TrimLeft(s[1:], "!@")
-	end := strings.IndexAny(s, " \t(")
-	if end >= 0 {
-		s = s[:end]
-	}
-	return strings.ToLower(s)
+	return out
 }

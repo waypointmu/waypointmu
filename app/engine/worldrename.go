@@ -14,15 +14,15 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // WorldEvent implements tf.Sessions: a world record changed. A rename moves the world's state.
-func (e *Engine) WorldEvent(ev gtfparser.Event) {
+func (e *Engine) WorldEvent(ev tfe.Event) {
 	if ev.Kind == "renameworld" && len(ev.Args) >= 2 {
 		e.worldRenamed(ev.Args[0], ev.Args[1])
 	}
@@ -54,9 +54,9 @@ func (e *Engine) RenameWorld(old, newName string) error {
 		}
 		_, rerr := e.in.RenameWorld(old, newName)
 		switch {
-		case errors.Is(rerr, gtfparser.ErrWorldExists):
+		case errors.Is(rerr, tfe.ErrWorldExists):
 			err = ErrRenameExists
-		case errors.Is(rerr, gtfparser.ErrWorldInvalid):
+		case errors.Is(rerr, tfe.ErrWorldInvalid):
 			err = ErrRenameInvalid
 		default:
 			err = rerr

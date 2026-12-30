@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func views(t *testing.T) (*Views, string, string) {
@@ -92,23 +92,23 @@ func TestPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"a.tf", "~/a.tf", filepath.Join(user, "log")} {
-		for _, op := range []gtfparser.Op{gtfparser.OpFileRead, gtfparser.OpFileWrite} {
+		for _, op := range []tfe.Op{tfe.OpFileRead, tfe.OpFileWrite} {
 			if err := p.Allow(op, n); err != nil {
 				t.Errorf("%v %s: %v", op, n, err)
 			}
 		}
 	}
 	for _, n := range []string{"/etc/hosts", "../system/client.json", filepath.Join(sys, "client.json"), "link", "dangling", "/tmp/x", "~/../system/client.json"} {
-		for _, op := range []gtfparser.Op{gtfparser.OpFileRead, gtfparser.OpFileWrite} {
+		for _, op := range []tfe.Op{tfe.OpFileRead, tfe.OpFileWrite} {
 			if err := p.Allow(op, n); err == nil {
 				t.Errorf("%v %s was allowed", op, n)
 			}
 		}
 	}
-	if p.Allow(gtfparser.OpFileWrite, "/etc/x") == nil {
+	if p.Allow(tfe.OpFileWrite, "/etc/x") == nil {
 		t.Error("writing /etc/x was allowed")
 	}
-	if p.Allow(gtfparser.OpShell, "ls") == nil || p.Allow(gtfparser.OpDirChange, "/") == nil {
+	if p.Allow(tfe.OpShell, "ls") == nil || p.Allow(tfe.OpDirChange, "/") == nil {
 		t.Error("shell or lcd was allowed")
 	}
 }

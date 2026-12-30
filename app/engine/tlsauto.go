@@ -15,10 +15,10 @@ import (
 	"net"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 var (
@@ -73,13 +73,13 @@ func (e *Engine) probe(s *session, kinds []string, closed func()) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(len(kinds))*tlsTryTimeout)
 	s.cancel = cancel
 	if closed != nil {
-		s.state = gtfparser.SockConnecting
+		s.state = tfe.SockConnecting
 		e.publish(s)
 	}
 	newEnv := e.envMaker(s, s.world)
 	type try struct {
 		kind string
-		w    gtfparser.WorldInfo
+		w    tfe.WorldInfo
 		tr   DialTrace
 		addr string
 	}
@@ -160,7 +160,7 @@ func (e *Engine) switchTo(s *session, conn *gnet.Conn, kind, addr string) {
 	if addr != "" {
 		s.addr = addr
 	}
-	s.state = gtfparser.SockConnected
+	s.state = tfe.SockConnected
 	s.lastRecv = e.o.Now()
 	old.Close()
 	nowTLS := kind == KindTLS && !wasTLS && s.atOwnAddress()

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 type clock struct {
@@ -70,7 +70,7 @@ func TestRedactSecrets(t *testing.T) {
 		`dial https://user:topsecret@example.org/x`:                       "topsecret",
 		`my password is hunter22`:                                         "hunter22",
 		`/pair K7Q9-ZZ41`:                                                 "K7Q9-ZZ41",
-		`/relay pair K7Q9-ZZ41`:                                                 "K7Q9-ZZ41",
+		`/relay pair K7Q9-ZZ41`:                                           "K7Q9-ZZ41",
 		`key eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abcdefghij0123456789xyz`: "eyJhbGciOiJIUzI1NiIsInR5cCI6",
 	}
 	for in, secret := range secrets {
@@ -302,7 +302,7 @@ func TestRecoverRecordsAndRepanics(t *testing.T) {
 
 func TestBindFollowsVariables(t *testing.T) {
 	l, _ := newLog(t, nil)
-	in := gtfparser.New(nil)
+	in := tfe.New(nil)
 	var warns []string
 	Bind(in, l, func(s string) { warns = append(warns, s) })
 	set := func(n, v string) {

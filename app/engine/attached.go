@@ -24,13 +24,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/line"
 	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/ui"
 )
@@ -388,12 +388,12 @@ func (r *AttachedRunner) Line(world string, l line.Line, live bool) []line.Line 
 		return out
 	}
 	plain := spansText(spans)
-	var res *gtfparser.LineResult
+	var res *tfe.LineResult
 	if l.Prompt {
-		res = &gtfparser.LineResult{Line: gtfparser.AttrString{Text: plain}}
+		res = &tfe.LineResult{Line: tfe.AttrString{Text: plain}}
 	} else {
 		e.ctx.tf.Run(func() { // TF's stage in the TF context, as processLine's (contexts.go)
-			e.withAttached(world, func() { res = e.in.ProcessText(gtfparser.LineInput{Text: plain, World: world}) })
+			e.withAttached(world, func() { res = e.in.ProcessText(tfe.LineInput{Text: plain, World: world}) })
 		})
 	}
 	shown := e.overlay(spans, res)
@@ -487,14 +487,14 @@ type HistLineSeed struct {
 	Ts    int64
 }
 
-func histLines(in []HistLineSeed) []gtfparser.HistLine {
-	out := make([]gtfparser.HistLine, 0, len(in))
+func histLines(in []HistLineSeed) []tfe.HistLine {
+	out := make([]tfe.HistLine, 0, len(in))
 	for _, h := range in {
 		var t time.Time
 		if h.Ts > 0 {
 			t = time.UnixMilli(h.Ts)
 		}
-		out = append(out, gtfparser.HistLine{Text: spansText(h.Spans), Time: t, Styled: slices.Clone(h.Spans)})
+		out = append(out, tfe.HistLine{Text: spansText(h.Spans), Time: t, Styled: slices.Clone(h.Spans)})
 	}
 	return out
 }

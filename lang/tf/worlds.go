@@ -7,18 +7,18 @@ import (
 	"os"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 )
 
 // WorldBackend is gtfparser's world database as a world.Backend: the Book drives it with
 // PutWorld/DeleteWorld/RenameWorld and TF world files go through TF's own loader. Call its methods
 // on the loop, like everything that touches the interpreter.
-func WorldBackend(in *gtfparser.Interp) world.Backend { return worldBackend{in} }
+func WorldBackend(in *tfe.Interp) world.Backend { return worldBackend{in} }
 
-type worldBackend struct{ in *gtfparser.Interp }
+type worldBackend struct{ in *tfe.Interp }
 
-func toRecord(w gtfparser.WorldInfo) world.TFRecord {
+func toRecord(w tfe.WorldInfo) world.TFRecord {
 	return world.TFRecord{
 		Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, Character: w.Character, Password: w.Password,
 		MacroFile: w.MFile, SrcHost: w.SrcHost, Charset: w.Charset, NoProxy: w.NoProxy, TLS: w.SSL, Echo: w.Echo,
@@ -36,7 +36,7 @@ func (b worldBackend) TFWorlds() []world.TFRecord {
 }
 
 func (b worldBackend) PutTF(r world.TFRecord) (world.TFRecord, error) {
-	got, err := b.in.PutWorld(gtfparser.WorldInfo{
+	got, err := b.in.PutWorld(tfe.WorldInfo{
 		Name: r.Name, Type: r.Type, Host: r.Host, Port: r.Port, Character: r.Character, Password: r.Password,
 		MFile: r.MacroFile, SrcHost: r.SrcHost, Charset: r.Charset, NoProxy: r.NoProxy, SSL: r.TLS, Echo: r.Echo,
 		Temp: r.Temp,

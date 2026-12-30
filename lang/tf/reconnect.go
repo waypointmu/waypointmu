@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // /reconnect is not a TinyFugue command (TF has none); it is the one both WaypointMU clients
@@ -17,12 +17,12 @@ import (
 
 // lastConn is what a world last connected with.
 type lastConn struct {
-	w gtfparser.WorldInfo
-	o gtfparser.ConnectOptions
+	w tfe.WorldInfo
+	o tfe.ConnectOptions
 }
 
 // remember records a successful connection of w (Host.ConnectWith).
-func (h *Host) remember(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) {
+func (h *Host) remember(w tfe.WorldInfo, o tfe.ConnectOptions) {
 	if h.last == nil {
 		h.last = map[string]lastConn{}
 	}
@@ -107,7 +107,7 @@ func (h *Host) live(world string) bool {
 		return true
 	}
 	for _, f := range h.c.SocketFacts() {
-		if strings.EqualFold(f.World, world) && f.State < gtfparser.SockZombie && f.State != gtfparser.SockNew {
+		if strings.EqualFold(f.World, world) && f.State < tfe.SockZombie && f.State != tfe.SockNew {
 			return true
 		}
 	}
@@ -127,8 +127,8 @@ func (h *Host) Reconnect(world string) error {
 		return ErrStillConnected(world)
 	}
 	defined, isDefined := h.in.World(world)
-	var w gtfparser.WorldInfo
-	o := gtfparser.ConnectOptions{}
+	var w tfe.WorldInfo
+	o := tfe.ConnectOptions{}
 	if lc, ok := h.last[strings.ToLower(world)]; ok {
 		w, o = lc.w, lc.o
 		if isDefined && !w.Temp {
@@ -170,13 +170,13 @@ func (h *Host) Reconnect(world string) error {
 }
 
 // cmdReconnect is /reconnect [world].
-func (h *Host) cmdReconnect(in *gtfparser.Interp, args string) gtfparser.Value {
+func (h *Host) cmdReconnect(in *tfe.Interp, args string) tfe.Value {
 	world := strings.TrimSpace(args)
 	if world == "" {
 		world = h.ReconnectTarget()
 		if world == "" {
 			in.Echo("% /reconnect: there is no world to reconnect (no world has been connected yet); use /connect")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	if err := h.Reconnect(world); err != nil {
@@ -190,7 +190,7 @@ func (h *Host) cmdReconnect(in *gtfparser.Interp, args string) gtfparser.Value {
 		default:
 			in.Echo("% /reconnect: " + err.Error())
 		}
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }

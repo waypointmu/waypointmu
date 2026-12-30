@@ -24,8 +24,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/route"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // RelayWorld is what /connect opens on a relay: a world this client defines (its address is
@@ -170,17 +170,17 @@ func pickRelay(r Relays) (string, error) {
 // WrapConnect adds the relay options to in's /connect (the builtin, which it wraps): the wrapped
 // command still does everything TinyFugue's does when no relay is involved. It also takes a pasted
 // address (pastedAddress). r nil: only that.
-func WrapConnect(in *gtfparser.Interp, r Relays) {
+func WrapConnect(in *tfe.Interp, r Relays) {
 	builtin, ok := in.Command("connect")
 	if !ok {
 		return
 	}
-	orig := func(in *gtfparser.Interp, args string) gtfparser.Value { return builtin(in, pastedAddress(args)) }
+	orig := func(in *tfe.Interp, args string) tfe.Value { return builtin(in, pastedAddress(args)) }
 	if r == nil {
 		in.RegisterCommand("connect", orig)
 		return
 	}
-	in.RegisterCommand("connect", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	in.RegisterCommand("connect", func(in *tfe.Interp, args string) tfe.Value {
 		args = pastedAddress(args)
 		o, err := parseRelayConnect(args)
 		route, routeWorld, routed := "", "", false
@@ -194,9 +194,9 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 		}
 		if err != nil {
 			in.Warnf("%s", err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		local := func() gtfparser.Value {
+		local := func() tfe.Value {
 			line := strings.Join(quoteWords(o.args), " ")
 			if o.tfOpts != "" {
 				line = "-" + o.tfOpts + " " + line
@@ -214,7 +214,7 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			n, ok := relayNamed(r.Names(), o.named)
 			if !ok {
 				in.Warnf("/connect: no relay named %s (paired: %s)", o.named, orNone(r.Names()))
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			relay = n
 		case o.relay:
@@ -226,14 +226,14 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			if relay == "" {
 				if relay, err = pickRelay(r); err != nil {
 					in.Warnf("/connect -r: %s", err.Error())
-					return gtfparser.Int(0)
+					return tfe.Int(0)
 				}
 			}
 		case routed:
 			n, ok := relayNamed(r.Names(), route)
 			if !ok {
 				in.Warnf("/connect: world %s runs on relay %s, which is not paired (/connect -L opens it here)", o.args[0], route)
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			relay = n
 		default:
@@ -241,7 +241,7 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			n, ok := relayNamed(r.Names(), def)
 			if !ok {
 				in.Warnf("/connect: new worlds open on relay %s, which is not paired (/connect -L opens one here)", def)
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			relay = n
 		}
@@ -250,22 +250,22 @@ func WrapConnect(in *gtfparser.Interp, r Relays) {
 			w = RelayWorld{Name: o.args[0], Ref: routeWorld, TLS: strings.Contains(o.tfOpts, "x"), NoLogin: strings.Contains(o.tfOpts, "l"), Bg: strings.Contains(o.tfOpts, "b")}
 		} else if w, err = relayWorld(in, o); err != nil {
 			in.Warnf("%s", err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if routed && w.Name == "" { // the saved world's name goes with it, so the client can tell which it is
 			w.Name = o.args[0]
 		}
 		if err := r.Open(relay, w); err != nil {
 			in.Warnf("/connect: %s: %s", relay, err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	})
 }
 
 // loopbackTarget reports whether /connect's arguments name an address of this computer. The default
 // relay does not apply to one: on the relay it would mean the relay's own machine. -r still sends it there.
-func loopbackTarget(in *gtfparser.Interp, args []string) bool {
+func loopbackTarget(in *tfe.Interp, args []string) bool {
 	host := ""
 	switch len(args) {
 	case 1:
@@ -288,7 +288,7 @@ func Loopback(host string) bool {
 	return err == nil && ip.Unmap().IsLoopback()
 }
 
-func relayWorld(in *gtfparser.Interp, o relayOpts) (RelayWorld, error) {
+func relayWorld(in *tfe.Interp, o relayOpts) (RelayWorld, error) {
 	w := RelayWorld{TLS: strings.Contains(o.tfOpts, "x"), NoLogin: strings.Contains(o.tfOpts, "l"), Bg: strings.Contains(o.tfOpts, "b")}
 	switch len(o.args) {
 	case 1:

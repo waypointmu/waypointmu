@@ -30,12 +30,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/defaultworlds"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/paths"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // EncodingAuto is the encoding setting that lets each connection find its charset out (TELNET
@@ -145,10 +145,10 @@ type Store struct {
 	mu  sync.Mutex
 
 	cf       clientFile
-	worlds   []World                        // in worlds.tf order
-	tf       map[string]gtfparser.WorldInfo // the file's records, by TF name (kept whole when written back)
-	stamp    time.Time                      // worlds.tf's mtime when read
-	warnings []string                       // repairs made while reading worlds.tf
+	worlds   []World                  // in worlds.tf order
+	tf       map[string]tfe.WorldInfo // the file's records, by TF name (kept whole when written back)
+	stamp    time.Time                // worlds.tf's mtime when read
+	warnings []string                 // repairs made while reading worlds.tf
 }
 
 func (s *Store) worldPath() string  { return filepath.Join(s.dir, WorldFileName) }
@@ -224,7 +224,7 @@ func (s *Store) reloadWorlds(force bool) error {
 		return fmt.Errorf("config: %s: %w", WorldFileName, err)
 	}
 	s.stamp = mt
-	s.tf = map[string]gtfparser.WorldInfo{}
+	s.tf = map[string]tfe.WorldInfo{}
 	s.worlds = s.worlds[:0]
 	dirty := false
 
@@ -398,7 +398,7 @@ func fileExists(p string) bool {
 
 // writeWorlds writes worlds.tf and client.json from s.tf, s.cf.Worlds and order. Caller holds mu.
 func (s *Store) writeWorlds(order []string) error {
-	ws := make([]gtfparser.WorldInfo, 0, len(order))
+	ws := make([]tfe.WorldInfo, 0, len(order))
 	for _, n := range order {
 		ws = append(ws, s.tf[n])
 	}
@@ -527,7 +527,7 @@ func (s *Store) WorldFilePath() string { return s.worldPath() }
 
 // TFWorld is a world as TinyFugue knows it (the record worlds.tf holds for it), without a
 // password: what the client writes into another TinyFugue world file (SaveWorldLine).
-func (s *Store) TFWorld(id string) (gtfparser.WorldInfo, error) {
+func (s *Store) TFWorld(id string) (tfe.WorldInfo, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_ = s.reloadWorlds(false)
@@ -541,7 +541,7 @@ func (s *Store) TFWorld(id string) (gtfparser.WorldInfo, error) {
 			return t, nil
 		}
 	}
-	return gtfparser.WorldInfo{}, ErrNotFound
+	return tfe.WorldInfo{}, ErrNotFound
 }
 
 // FilePassword is the password worlds.tf holds for a world, which only wpmu writes there ("" for
@@ -708,7 +708,7 @@ func (s *Store) SaveWorld(w World) (World, error) {
 		}
 	}
 	order := s.order()
-	prev := gtfparser.WorldInfo{}
+	prev := tfe.WorldInfo{}
 	if idx >= 0 {
 		oldName := order[idx]
 		prev = s.tf[oldName]
@@ -756,8 +756,9 @@ func (s *Store) SaveWorld(w World) (World, error) {
 		return World{}, fmt.Errorf("the world type %q may not contain spaces or quotes", w.Type)
 	}
 	t := tfWorld(w, w.Type, prev.Password)
-	t.SrcHost, t.NoProxy, t.Echo, t.Charset = prev.SrcHost, prev.NoProxy, prev.Echo, prev.Charset
-	// the link, the shown name, the game type and the -o options: a form has none of them
+	t.SrcHost, t.NoProxy, t.Echo = prev.SrcHost, prev.NoProxy, prev.Echo
+	t.Charset, t.DefaultedCharset = prev.Charset, prev.DefaultedCharset
+	// a form does not show these either: the link and the game type, shown name and -o options
 	t.Link, t.Opts = prev.Link, maps.Clone(prev.Opts)
 	t.MFile = strings.TrimSpace(w.MacrosFile) // TF's macro file field: wpmu's /addworld file, the same world
 	s.tf[name] = t

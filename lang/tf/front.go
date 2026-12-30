@@ -2,7 +2,7 @@
 
 package tf
 
-import "github.com/waypointmu/gtfparser"
+import "github.com/waypointmu/waypointmu/tfe"
 
 // FrontVar is the TinyFugue variable naming the front end: "tui" in wpmu, "gui" in the WaypointMU
 // Client. Stock TinyFugue leaves it unset, so a startup file shared by both clients (~/.wpmurc)
@@ -25,7 +25,7 @@ const (
 // /unset is undone with a warning the next time the interpreter reports variable changes (TF's
 // variable hooks, PollVars). Call it once, right after the interpreter is made. Lua and JS see
 // the same value as wpmu.front (lang/lua Options.Front, lang/js Options.Front).
-func SetFront(in *gtfparser.Interp, front string) {
+func SetFront(in *tfe.Interp, front string) {
 	in.SetVar(FrontVar, front)
 	in.WatchVar(FrontVar)
 	in.PollVars() // the baseline: later polls report a change

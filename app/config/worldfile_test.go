@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestLineWorld(t *testing.T) {
@@ -33,7 +33,7 @@ func TestLineWorld(t *testing.T) {
 func TestSaveWorldLine(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sub", "tiny.world")
-	w := gtfparser.WorldInfo{Name: "game", Host: "mud.example", Port: "4201"}
+	w := tfe.WorldInfo{Name: "game", Host: "mud.example", Port: "4201"}
 	if err := SaveWorldLine(path, w); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestSaveWorldLine(t *testing.T) {
 	}
 
 	// renamed from "other": its line goes, the new name's line takes the first one's place
-	w2 := gtfparser.WorldInfo{Name: "renamed", Host: "o.example", Port: "1"}
+	w2 := tfe.WorldInfo{Name: "renamed", Host: "o.example", Port: "1"}
 	if err := SaveWorldLine(path, w2, "other"); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSaveWorldLine(t *testing.T) {
 	if err := os.Symlink(path, link); err != nil {
 		t.Skip(err)
 	}
-	if err := SaveWorldLine(link, gtfparser.WorldInfo{Name: "third", Host: "t.example", Port: "2"}); err != nil {
+	if err := SaveWorldLine(link, tfe.WorldInfo{Name: "third", Host: "t.example", Port: "2"}); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := os.Lstat(link); err != nil || st.Mode()&os.ModeSymlink == 0 {
@@ -82,7 +82,7 @@ func TestSaveWorldLine(t *testing.T) {
 		t.Fatalf("through the link:\n%s", b)
 	}
 
-	if err := SaveWorldLine(path, gtfparser.WorldInfo{Name: "bad", Host: "h"}); err == nil {
+	if err := SaveWorldLine(path, tfe.WorldInfo{Name: "bad", Host: "h"}); err == nil {
 		t.Fatal("saved a world with a host and no port")
 	}
 }

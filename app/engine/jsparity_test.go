@@ -35,7 +35,6 @@ end`,
 func TestStdPackageParity(t *testing.T) {
 	for _, lang := range []string{"lua", "js"} {
 		t.Run(lang, func(t *testing.T) {
-			t.Setenv("TFLIBDIR", "")
 			key, err := gmcpkg.NewKey()
 			if err != nil {
 				t.Fatal(err)

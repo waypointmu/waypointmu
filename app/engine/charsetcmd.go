@@ -6,8 +6,8 @@ package engine
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // SetEncodingSaver gives the engine the way to store a world's encoding setting (config), for
@@ -19,7 +19,7 @@ func (e *Engine) SetEncodingSaver(f func(worldID, encoding string) error) {
 // defineWorld is DefineWorld that keeps the world's encoding setting: TinyFugue's /addworld
 // records %default_charset ("UTF-8") in every world it defines and DefineWorld never takes a
 // charset from the caller, so it is put in afterwards. It runs on the loop.
-func (e *Engine) defineWorld(w gtfparser.WorldInfo) bool {
+func (e *Engine) defineWorld(w tfe.WorldInfo) bool {
 	if e.phone() {
 		// the client defining its saved worlds is nothing to report: a phone's console would
 		// fill with "% Redefined world"
@@ -121,21 +121,21 @@ func (e *Engine) cmdCharset(args string) {
 // cmdCharsetMenu is /charset_menu <world> <charset>, for cairn-charset.tf: the connection's charset
 // is set to what is being answered at the game's menu, unless somebody chose another. 1 if it was.
 // It is not remembered as a choice: the next connection starts from the world's setting again.
-func (e *Engine) cmdCharsetMenu(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (e *Engine) cmdCharsetMenu(_ *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	if len(f) != 2 {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	s := e.sessions[f[0]]
 	cs, err := gnet.LookupCharset(f[1])
 	if s == nil || err != nil || s.conn == nil || !s.open() || !gnet.CharsetMenuMaySet(s.world.Charset, s.charset, cs) {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if s.conn.SetCharset(cs.Name()) != nil {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	e.publish(s)
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func charsetSourceText(src string) string {

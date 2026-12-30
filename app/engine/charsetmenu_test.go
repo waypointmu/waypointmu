@@ -131,6 +131,8 @@ func execOnLoop(t *testing.T, e *Engine, cmd string) {
 
 func loadCharsetRule(t *testing.T, e *Engine) {
 	t.Helper()
-	p, _ := filepath.Abs("testdata/libs/cairn-tf/cairn-charset.tf")
+	// the library's rule, and cairn-gtf's names for its settings (wpmu_charset_menu)
+	p, _ := filepath.Abs("testdata/libs/cairn-gtf/cairn-names.tf")
+	execOnLoop(t, e, "/load -q charset.tf")
 	execOnLoop(t, e, "/load -q "+filepath.ToSlash(p))
 }

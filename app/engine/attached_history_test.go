@@ -134,7 +134,7 @@ func TestClientMessagesRecordedOnce(t *testing.T) {
 		e.in.Exec("/def foo=/echo b") // % Redefined macro foo
 		n := 0
 		for _, l := range e.in.HistoryLines("global", "") {
-			if l == "% Redefined macro foo" {
+			if strings.HasSuffix(l, "Redefined macro foo") { // "% DEF: Redefined macro foo" now
 				n++
 			}
 		}

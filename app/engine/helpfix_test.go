@@ -135,7 +135,7 @@ func TestStatusFields(t *testing.T) {
 func TestWorldFileIsShared(t *testing.T) {
 	r := &recorder{}
 	home, data := t.TempDir(), t.TempDir()
-	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: data, NoRC: true, TFLib: os.Getenv("TFLIBDIR")})
+	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: data, NoRC: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestWorldFileIsShared(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home2, "tiny.world"), []byte(""), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	e2, err := New(Options{Emit: r, Version: "test", Home: home2, DataDir: t.TempDir(), NoRC: true, TFLib: os.Getenv("TFLIBDIR")})
+	e2, err := New(Options{Emit: r, Version: "test", Home: home2, DataDir: t.TempDir(), NoRC: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestVersionForVer(t *testing.T) {
 		joined = joined[i:] // the banner above names the TinyFugue library
 	}
 	if !strings.Contains(joined, "% WaypointMU version test (desktop).") || strings.Contains(joined, "TinyFugue") ||
-		strings.Contains(joined, "5.0 beta 8") || !strings.Contains(joined, "% Engine: waypointmu ") {
+		strings.Contains(joined, "5.0 beta 8") || !strings.Contains(joined, "% Engine: waypointmu-") {
 		t.Fatalf("/version = %q", joined)
 	}
 	n := strings.Count(joined, "Copyright (C) 2026 Rick Bird")

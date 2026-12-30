@@ -40,7 +40,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/waypointmu/app/engine"
 	gnet "github.com/waypointmu/waypointmu/net"
@@ -547,7 +547,7 @@ func (c *Client) open(ctx context.Context, base string, q url.Values, token stri
 
 // Dial implements engine.Dialer: it connects w through the relay, taking up the game the relay
 // holds for it if one is remembered.
-func (c *Client) Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.Env, tr *engine.DialTrace) (*gnet.Conn, error) {
+func (c *Client) Dial(ctx context.Context, w tfe.WorldInfo, env *telnet.Env, tr *engine.DialTrace) (*gnet.Conn, error) {
 	port, err := strconv.Atoi(w.Port)
 	if err != nil {
 		return nil, &engine.DialError{Addr: w.Host + " " + w.Port, Why: "bad port"}

@@ -19,7 +19,7 @@ package engine
 import (
 	"runtime"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/perm"
@@ -164,7 +164,7 @@ func (e *Engine) tfBound(sc, goos string) (string, bool) {
 	if seq == "" {
 		return "", false
 	}
-	if _, ok := e.in.FindKey(gtfparser.PrintToAscii(seq)); ok {
+	if _, ok := e.in.FindKey(tfe.PrintToAscii(seq)); ok {
 		return "the TF key binding /bind " + seq, true
 	}
 	return "", false

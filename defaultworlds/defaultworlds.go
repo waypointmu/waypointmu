@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // World is a default world. Name is the display name; TFName is what TinyFugue's world file
@@ -69,9 +69,9 @@ func Seed(dir, home string) (bool, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return false, err
 	}
-	in := gtfparser.New(quietHost{}, gtfparser.WithoutEnvironment())
+	in := tfe.New(quietHost{})
 	for _, w := range Worlds {
-		if _, err := in.PutWorld(gtfparser.WorldInfo{Name: w.TFName, Host: w.Host, Port: w.Port}); err != nil {
+		if _, err := in.PutWorld(tfe.WorldInfo{Name: w.TFName, Host: w.Host, Port: w.Port}); err != nil {
 			return false, err
 		}
 	}

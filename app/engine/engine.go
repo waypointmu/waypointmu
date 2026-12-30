@@ -31,7 +31,6 @@ import (
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/widgetset"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
@@ -45,6 +44,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/world"
 )
@@ -54,6 +54,8 @@ const WireName = "WaypointMU"
 
 // Options configure an Engine.
 type Options struct {
+	// NoKeyboard: a phone or tablet with no hardware keyboard attached at start (SetKeyboard).
+	NoKeyboard bool
 	// Files confines every file a script opens to the player's folder and the read-only system
 	// folders (phones, app/fsview). Nil, desktop and web: scripts use the host's files.
 	Files *fsview.Views
@@ -98,7 +100,8 @@ type Options struct {
 	// package's key (lower case, without "c/waypointmu/") and answers the version the build carries and whether the
 	// package is managed. nil, the default: nothing is managed and nothing changes.
 	Managed func(key string) (version string, managed bool)
-	// TFLib is the TinyFugue library folder (holding stdlib.tf); "" finds it (libs.go).
+	// TFLib is another standard library folder (holding stdlib.tf); "" uses the one the program
+	// carries (libs.go).
 	TFLib string
 	// NoRC skips the startup files (~/.wpmurc, ~/.wpmu/clientrc).
 	NoRC bool
@@ -139,7 +142,7 @@ type Options struct {
 	Quit func()
 	// Worlds are the saved worlds (~/.wpmu/worlds.tf), defined in TinyFugue at start so /connect
 	// knows them.
-	Worlds func() []gtfparser.WorldInfo
+	Worlds func() []tfe.WorldInfo
 	// SavedWorldID names the saved world a world (by tab name, else address) is, "" when none: a
 	// relay world and a saved world of one address share one command history (history.go).
 	SavedWorldID func(name, host string, port int) string
@@ -192,6 +195,7 @@ type Engine struct {
 	clientTheme clientThemes // the window's theme, for the worlds' packages (clienttheme.go)
 
 	emojiType bool            // %emojitype as the window was last told
+	opCancel  map[int]func()  // script requests on the wire (scriptops.go)
 	kbLine    string          // the line the player is submitting at the keyboard (input.go)
 	choices   tf.Choices      // what the player let games and packages do (choices.go)
 	heldSaid  map[string]bool // looser values already explained
@@ -200,7 +204,7 @@ type Engine struct {
 	loop    *core.Loop
 	hub     *head.Hub
 	gh      *gui.Head
-	in      *gtfparser.Interp
+	in      *tfe.Interp
 	host    *tf.Host
 	gm      *gmcp.State
 	started time.Time
@@ -348,11 +352,15 @@ func New(o Options) (*Engine, error) {
 	})
 
 	e.host = tf.NewHost(e)
-	e.in = gtfparser.New(e.host, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(e.identity()))
+	e.in = tfe.New(e.host, e.scriptOptions()...)
 	e.host.Attach(e.in)
-	e.confine()                          // files.go: before anything is loaded
-	tf.SetFront(e.in, e.front())         // %wpmu_front, before any startup file
-	e.in.SetVar("wpmu_os", runtime.GOOS) // windows, darwin, linux, or js in the browser: cairn-tf's keyboard style picks by it
+	// scripts are told whether there are keys to press, before any library loads
+	if e.phone() {
+		e.in.SetKeyboard(!e.o.NoKeyboard)
+	}
+	e.confine() // files.go: before anything is loaded
+	e.varBus.in = e.in
+	tf.SetFront(e.in, e.front()) // %wpmu_front, before any startup file
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
 		e.in.SetFeature(f, true)
 	}
@@ -493,15 +501,13 @@ func (e *Engine) rearm() {
 
 func (e *Engine) loadLibrary() {
 	e.banner()
-	dir := e.o.TFLib
-	if dir == "" {
-		dir = FindTFLib(e.data)
-	}
-	if dir != "" {
-		e.useTFLib(dir)
+	if dir, err := e.stdLibDir(); err != nil {
+		e.echo("% The standard library could not be put in place: " + err.Error())
+	} else {
+		e.useStdLib(dir)
 	}
 	e.in.SetVar("wpmu_verbose_start", onBit(e.o.VerboseStart))
-	e.in.SetVar("HOME", e.o.Home)
+	e.in.SetVar("HOME", e.named(e.o.Home))
 	e.in.SetVar("TERM", "xterm-256color")
 	if e.o.LocalEcho {
 		e.in.Exec("/set kecho=on")
@@ -511,7 +517,7 @@ func (e *Engine) loadLibrary() {
 	// the window wraps, pages and shows the status bar by these variables (tfvars.go); wrap keeps
 	// TinyFugue's default (on), so /nowrap and /wrap off are changes the window hears
 	e.watchTFVars()
-	// TF is the boot layer (boot.go): cairn-tf's stdlib.wpmu-gui.tf loads tf-lib, the saved worlds
+	// TF is the boot layer (boot.go): cairn-gtf loads the engine's library, the saved worlds
 	// and the startup files; without it the same steps run in the fixed order
 	e.boot.Start(e.cairnDir())
 }
@@ -565,7 +571,11 @@ func (e *Engine) loadRCFile(p string) {
 		}
 		e.echo("% Loading commands from " + name + ".")
 	}
-	if err := e.in.LoadFile(p); err != nil {
+	load := e.in.LoadFile
+	if e.loadingSystem {
+		load = e.in.LoadProgramFile
+	}
+	if err := load(p); err != nil {
 		msg := err.Error()
 		if e.phone() && !e.o.VerboseStart {
 			msg = strings.ReplaceAll(msg, p, filepath.Base(p))
@@ -599,13 +609,13 @@ func onBit(on bool) string {
 // so it runs in every start mode, a safe one too.
 func (e *Engine) loadLoader() {
 	if len(e.o.LibDirs) > 0 {
-		e.in.LibDirs = append(e.in.LibDirs, e.o.LibDirs...)
+		e.in.AddLibDirs(e.o.LibDirs...)
 	}
 	if e.o.SystemLoader == "" {
 		return
 	}
 	e.loadingSystem = true
-	e.loadRCFile(e.o.SystemLoader)
+	e.loadRCFile(e.named(e.o.SystemLoader))
 	e.loadingSystem = false
 }
 
@@ -642,7 +652,7 @@ func (e *Engine) loadRC() {
 				return
 			}
 		}
-		e.loadRCFile(e.o.RCFile)
+		e.loadRCFile(e.named(e.o.RCFile))
 		return
 	}
 	for _, rc := range paths.RCFilesFor(e.rcEnv(), paths.GUI) {
@@ -706,4 +716,9 @@ func (e *Engine) emitOnce(session, name string, data any) {
 		return
 	}
 	e.hub.Post(head.Message{Class: head.Ephemeral, Session: session, Payload: gui.Event{Name: name, Data: data}})
+}
+
+// SetKeyboard says a hardware keyboard was attached to or detached from a phone or tablet.
+func (e *Engine) SetKeyboard(attached bool) {
+	e.post(func() { e.in.SetKeyboard(attached) })
 }

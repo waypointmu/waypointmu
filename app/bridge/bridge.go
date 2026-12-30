@@ -23,7 +23,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/app"
 	"github.com/waypointmu/waypointmu/app/attach"
 	"github.com/waypointmu/waypointmu/app/config"
@@ -39,6 +38,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/pkg/stdlib"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Listener receives the engine's events. It may be called from any goroutine.
@@ -93,6 +93,8 @@ type Options struct {
 	// Platform and Device say what the app runs on, for wpmu.ui.chrome.info: "ios" or "android",
 	// and "phone" or "tablet" (an iPad is ios, tablet). The page's setChromeInfo cannot change them.
 	Platform, Device string
+	// NoKeyboard says a phone or tablet starts with no hardware keyboard attached; "setKeyboard" follows it.
+	NoKeyboard bool
 	// OSVersion is the system's version and ReportURL the site's REST base for anonymous error
 	// reports (app/errreport). With no ReportURL reports are queued and not sent.
 	OSVersion, ReportURL string
@@ -170,6 +172,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 	}
 	b.relay = relay.New(relay.Options{Dir: o.DataDir, Version: o.Version, Platform: o.Platform})
 	eng, err := engine.New(engine.Options{
+		NoKeyboard: o.NoKeyboard,
 		Relay: b.relay,
 		// the game goes on while the phone has this application killed: the last lines and the
 		// place in the game are kept
@@ -200,7 +203,7 @@ func StartWith(o Options, secrets Secrets, to Listener) (*Bridge, error) {
 		Files:        files,
 		Remote:       o.Remote,
 		PermFile:     filepath.Join(o.DataDir, "client-grants.json"),
-		Worlds:       func() []gtfparser.WorldInfo { return tfWorlds(cfg) },
+		Worlds:       func() []tfe.WorldInfo { return tfWorlds(cfg) },
 		SavedWorldID: savedWorldID(cfg),
 		HistoryDir:   config.HistoryDir(o.DataDir),
 		HistoryMax:   func() int { return cfg.Settings().HistoryMax },
@@ -253,10 +256,10 @@ func (b *Bridge) setChrome(i js.ChromeInfo) {
 }
 
 // tfWorlds are the saved worlds as TinyFugue defines them, so /connect knows them.
-func tfWorlds(cfg *config.Store) []gtfparser.WorldInfo {
-	var out []gtfparser.WorldInfo
+func tfWorlds(cfg *config.Store) []tfe.WorldInfo {
+	var out []tfe.WorldInfo
 	for _, w := range cfg.Worlds() {
-		t := gtfparser.WorldInfo{Name: config.TFWorldName(w.Name), Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port), SSL: w.TLS, Password: cfg.FilePassword(w.ID), Charset: w.Encoding}
+		t := tfe.WorldInfo{Name: config.TFWorldName(w.Name), Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port), SSL: w.TLS, Password: cfg.FilePassword(w.ID), Charset: w.Encoding}
 		if w.Login != nil {
 			t.Character = w.Login.CharName
 		}
@@ -365,6 +368,12 @@ func (b *Bridge) table() map[string]func(json.RawMessage) (any, error) {
 			}
 			return s.SaveWorld(w)
 		}),
+		"setKeyboard": take(func(a struct {
+			Attached bool `json:"attached"`
+		}) (any, error) {
+			e.SetKeyboard(a.Attached)
+			return nil, nil
+		}),
 		"allowPlain": take(func(a struct {
 			Session string `json:"session"`
 			Answer  string `json:"answer"`
@@ -425,14 +434,14 @@ func systemTree(tree, dataDir string) (string, error) {
 }
 
 // managed is the system libraries that are part of the app and pinned to it, as in the web client:
-// cairn-tf as the app carries it, and cairn for Lua and JavaScript as the engine does.
+// cairn-gtf as the app carries it, and cairn for Lua and JavaScript as the engine does.
 func managed(tree string) func(string) (string, bool) {
 	if tree == "" {
 		return nil
 	}
 	set := map[string]string{}
 	for _, p := range pkg.ReadShipped() {
-		if path.Base(p.ID) == "cairn-tf" {
+		if path.Base(p.ID) == "cairn-gtf" {
 			set[p.ID] = p.Version
 		}
 	}

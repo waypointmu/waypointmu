@@ -3,10 +3,11 @@
 package tf
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Host is the single gtfparser host: it answers the interpreter's host interfaces, keeps the
@@ -15,7 +16,7 @@ import (
 // Client. Built from gtf's internal/client/hosts.go, the TF reference (ruling R1).
 type Host struct {
 	c  Client
-	in *gtfparser.Interp
+	in *tfe.Interp
 
 	last   map[string]lastConn // lower-cased world name -> what it last connected with (/reconnect)
 	recent []string            // those names, the most recently connected last
@@ -24,34 +25,34 @@ type Host struct {
 }
 
 var (
-	_ gtfparser.Host            = (*Host)(nil)
-	_ gtfparser.EchoHost        = (*Host)(nil)
-	_ gtfparser.WorldHost       = (*Host)(nil)
-	_ gtfparser.ConnectHost     = (*Host)(nil)
-	_ gtfparser.FgHost          = (*Host)(nil)
-	_ gtfparser.SocketHost      = (*Host)(nil)
-	_ gtfparser.IdleHost        = (*Host)(nil)
-	_ gtfparser.TermHost        = (*Host)(nil)
-	_ gtfparser.KeyHost         = (*Host)(nil)
-	_ gtfparser.Notifier        = (*Host)(nil)
-	_ gtfparser.HelpHost        = (*Host)(nil)
-	_ gtfparser.MoreHost        = (*Host)(nil)
-	_ gtfparser.WindowHost      = (*Host)(nil)
-	_ gtfparser.LineHost        = (*Host)(nil)
-	_ gtfparser.PromptHost      = (*Host)(nil)
-	_ gtfparser.LimitHost       = (*Host)(nil)
-	_ gtfparser.AttrEchoHost    = (*Host)(nil)
-	_ gtfparser.RecallHost      = (*Host)(nil)
-	_ gtfparser.HookDisplayHost = (*Host)(nil)
-	_ gtfparser.WorldInfoHost   = (*Host)(nil)
+	_ tfe.Host            = (*Host)(nil)
+	_ tfe.EchoHost        = (*Host)(nil)
+	_ tfe.WorldHost       = (*Host)(nil)
+	_ tfe.ConnectHost     = (*Host)(nil)
+	_ tfe.FgHost          = (*Host)(nil)
+	_ tfe.SocketHost      = (*Host)(nil)
+	_ tfe.IdleHost        = (*Host)(nil)
+	_ tfe.TermHost        = (*Host)(nil)
+	_ tfe.KeyHost         = (*Host)(nil)
+	_ tfe.Notifier        = (*Host)(nil)
+	_ tfe.HelpHost        = (*Host)(nil)
+	_ tfe.MoreHost        = (*Host)(nil)
+	_ tfe.WindowHost      = (*Host)(nil)
+	_ tfe.LineHost        = (*Host)(nil)
+	_ tfe.PromptHost      = (*Host)(nil)
+	_ tfe.LimitHost       = (*Host)(nil)
+	_ tfe.AttrEchoHost    = (*Host)(nil)
+	_ tfe.RecallHost      = (*Host)(nil)
+	_ tfe.HookDisplayHost = (*Host)(nil)
+	_ tfe.WorldInfoHost   = (*Host)(nil)
 )
 
-// NewHost makes the host for c. Pass it to gtfparser.New, then call Attach with the interpreter.
+// NewHost makes the host for c. Pass it to tfe.New, then call Attach with the interpreter.
 func NewHost(c Client) *Host { return &Host{c: c} }
 
 // Attach gives the host the interpreter it serves and installs the commands both WaypointMU
 // clients add to TinyFugue's (/reconnect).
-func (h *Host) Attach(in *gtfparser.Interp) {
+func (h *Host) Attach(in *tfe.Interp) {
 	h.in = in
 	in.RegisterCommand("reconnect", h.cmdReconnect)
 	h.attachPackages(in)
@@ -59,16 +60,16 @@ func (h *Host) Attach(in *gtfparser.Interp) {
 }
 
 // Interp is the interpreter the host serves.
-func (h *Host) Interp() *gtfparser.Interp { return h.in }
+func (h *Host) Interp() *tfe.Interp { return h.in }
 
 // ---- echo and hook messages ----
 
-// Echo implements gtfparser.Host: text for the user.
+// Echo implements tfe.Host: text for the user.
 func (h *Host) Echo(text string) { h.c.PrintText(Target{}, "", text) }
 
-// EchoRecalled implements gtfparser.RecallHost (/recall's lines): a client that shows them in their
+// EchoRecalled implements tfe.RecallHost (/recall's lines): a client that shows them in their
 // display form does, else the text.
-func (h *Host) EchoRecalled(prefix string, l gtfparser.HistLine) {
+func (h *Host) EchoRecalled(prefix string, l tfe.HistLine) {
 	if r, ok := h.c.(RecalledOutput); ok {
 		r.PrintRecalled(Target{}, prefix, l)
 		return
@@ -76,16 +77,16 @@ func (h *Host) EchoRecalled(prefix string, l gtfparser.HistLine) {
 	h.c.PrintText(Target{}, "", prefix+l.Text)
 }
 
-// EchoTo implements gtfparser.EchoHost (/echo -w -a -p).
-func (h *Host) EchoTo(o gtfparser.EchoOpts, text string) {
+// EchoTo implements tfe.EchoHost (/echo -w -a -p).
+func (h *Host) EchoTo(o tfe.EchoOpts, text string) {
 	t := Target{World: o.World}
 	if o.Markup {
-		var base gtfparser.Attr
+		var base tfe.Attr
 		if o.Attrs != "" {
 			base, _ = h.in.ParseAttrs(o.Attrs)
 		}
 		for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
-			as, _ := AttrCtx(h.in).DecodeAttr(gtfparser.AttrString{Text: ln}, base, 0)
+			as, _ := AttrCtx(h.in).DecodeAttr(tfe.AttrString{Text: ln}, base, 0)
 			if !h.c.PrintAttr(t, as) {
 				h.in.RecordLocalLine(as.Text)
 			}
@@ -96,11 +97,11 @@ func (h *Host) EchoTo(o gtfparser.EchoOpts, text string) {
 	h.c.PrintText(t, o.Attrs, text)
 }
 
-// EchoAttr implements gtfparser.AttrEchoHost: attributed text from the engine.
-func (h *Host) EchoAttr(s gtfparser.AttrString) { h.echoLocal(Target{}, s) }
+// EchoAttr implements tfe.AttrEchoHost: attributed text from the engine.
+func (h *Host) EchoAttr(s tfe.AttrString) { h.echoLocal(Target{}, s) }
 
 // echoLocal prints a line of the client's own on t's screen and records it as local output.
-func (h *Host) echoLocal(t Target, s gtfparser.AttrString) {
+func (h *Host) echoLocal(t Target, s tfe.AttrString) {
 	if h.c.PrintAttr(t, s) {
 		return
 	}
@@ -108,20 +109,20 @@ func (h *Host) echoLocal(t Target, s gtfparser.AttrString) {
 	h.c.ScheduleRender()
 }
 
-// HookMessage implements gtfparser.HookDisplayHost: tf's default messages for hook events
+// HookMessage implements tfe.HookDisplayHost: tf's default messages for hook events
 // (connected, closed, activity, ...), placed by class. A message about a world is output in that
 // world (as if the server had sent it); when that world is not the foreground one it is also an
 // alert, so it shows on the status line. A message a hook macro gagged (-ag) is not shown.
-func (h *Host) HookMessage(m gtfparser.HookMessage) {
+func (h *Host) HookMessage(m tfe.HookMessage) {
 	switch m.Event {
 	case "NOMACRO", "LOADFAIL", "CONFAIL", "ICONFAIL": // failures of a captured remote command
 		h.c.CaptureFailed()
 	}
-	if m.Text.Attr&gtfparser.AttrGag != 0 {
+	if m.Text.Attr&tfe.AttrGag != 0 {
 		return // a hook macro gagged the message (tf: /def -ag -hEVENT), as tf-lib and cairn-tf do while they load
 	}
 	switch m.Class {
-	case gtfparser.HookWorld:
+	case tfe.HookWorld:
 		if !h.c.HasSession(m.World) {
 			h.echoLocal(Target{Fg: true}, m.Text)
 			break
@@ -130,7 +131,7 @@ func (h *Host) HookMessage(m gtfparser.HookMessage) {
 		if !h.c.IsForeground(m.World) {
 			h.alertOrEcho(m.Text)
 		}
-	case gtfparser.HookAlert:
+	case tfe.HookAlert:
 		h.alertOrEcho(m.Text)
 	default:
 		h.echoLocal(Target{Fg: true}, m.Text)
@@ -141,7 +142,7 @@ func (h *Host) HookMessage(m gtfparser.HookMessage) {
 }
 
 // alertOrEcho shows t as an alert, or as a line when there is no status line.
-func (h *Host) alertOrEcho(t gtfparser.AttrString) {
+func (h *Host) alertOrEcho(t tfe.AttrString) {
 	if !h.in.TermSettings().Visual {
 		h.echoLocal(Target{Fg: true}, t)
 		return
@@ -149,7 +150,7 @@ func (h *Host) alertOrEcho(t gtfparser.AttrString) {
 	h.c.Alert(t.Text)
 }
 
-func (h *Host) worldOutput(world string, t gtfparser.AttrString) {
+func (h *Host) worldOutput(world string, t tfe.AttrString) {
 	h.c.WorldOutput(world, t)
 	h.c.ScheduleRender()
 }
@@ -177,17 +178,22 @@ func (h *Host) WorldExists(world string) bool { _, ok := h.in.World(world); retu
 
 // ---- sending, connections, foreground ----
 
-// Send implements gtfparser.Host: send a line to a world.
+// Send implements tfe.Host: send a line to a world.
 func (h *Host) Send(world, text string) bool { return h.c.Send(world, text) }
 
-// Connect implements gtfparser.WorldHost.
-func (h *Host) Connect(world string) error { return h.ConnectWith(world, gtfparser.ConnectOptions{}) }
+// Connect implements tfe.WorldHost.
+func (h *Host) Connect(world string) error { return h.ConnectWith(world, tfe.ConnectOptions{}) }
 
-// ConnectWith implements gtfparser.ConnectHost.
-func (h *Host) ConnectWith(world string, o gtfparser.ConnectOptions) error {
+// ConnectWith implements tfe.ConnectHost.
+func (h *Host) ConnectWith(world string, o tfe.ConnectOptions) error {
 	w, ok := h.in.World(world)
 	if !ok {
 		return ErrNoWorld(world)
+	}
+	if o.Session != "" {
+		// a further socket of the world is a session of its own, named for it
+		w.Name = o.Session
+		return h.c.ConnectWorld(w, o)
 	}
 	if err := h.c.ConnectWorld(w, o); err != nil {
 		return err
@@ -201,7 +207,7 @@ type ErrNoWorld string
 
 func (e ErrNoWorld) Error() string { return "No world " + string(e) }
 
-// Disconnect implements gtfparser.WorldHost (/dc): tf reports the close in the world (and on the
+// Disconnect implements tfe.WorldHost (/dc): tf reports the close in the world (and on the
 // foreground screen when that is another world), and the socket becomes a zombie. No DISCONNECT
 // hook runs.
 func (h *Host) Disconnect(world string) error {
@@ -212,7 +218,7 @@ func (h *Host) Disconnect(world string) error {
 		return ErrNoWorld(world)
 	}
 	h.c.FlushPartial(world)
-	msg := gtfparser.AttrString{Text: "% Connection to " + world + " closed."}
+	msg := tfe.AttrString{Text: "% Connection to " + world + " closed."}
 	h.worldOutput(world, msg)
 	if !h.c.IsForeground(world) {
 		h.echoLocal(Target{Fg: true}, msg)
@@ -241,10 +247,10 @@ func (h *Host) relayHeld(world string) error {
 	return nil
 }
 
-// Foreground implements gtfparser.WorldHost.
+// Foreground implements tfe.WorldHost.
 func (h *Host) Foreground(world string) error { return h.ForegroundQuiet(world, false) }
 
-// ForegroundQuiet implements gtfparser.FgHost.
+// ForegroundQuiet implements tfe.FgHost.
 func (h *Host) ForegroundQuiet(world string, quiet bool) error {
 	if err := h.relayHeld(world); err != nil {
 		return err
@@ -256,28 +262,28 @@ func (h *Host) ForegroundQuiet(world string, quiet bool) error {
 	return nil
 }
 
-// ForegroundWorld implements gtfparser.WorldHost.
+// ForegroundWorld implements tfe.WorldHost.
 func (h *Host) ForegroundWorld() string { return h.c.ForegroundWorld() }
 
-// Connected implements gtfparser.WorldHost.
+// Connected implements tfe.WorldHost.
 func (h *Host) Connected(world string) bool { return h.c.SessionOpen(world) }
 
-// Sockets implements gtfparser.SocketHost: tf's socket list, oldest first (what "/fg" without an
+// Sockets implements tfe.SocketHost: tf's socket list, oldest first (what "/fg" without an
 // argument selects is the first).
-func (h *Host) Sockets() []gtfparser.SocketInfo {
+func (h *Host) Sockets() []tfe.SocketInfo {
 	facts := h.c.SocketFacts()
-	out := make([]gtfparser.SocketInfo, 0, len(facts))
+	out := make([]tfe.SocketInfo, 0, len(facts))
 	for _, f := range facts {
 		host, port := f.Host, f.Port
 		ip := ""
 		if i := strings.IndexByte(f.Addr, ' '); i > 0 {
 			ip = f.Addr[:i]
 		}
-		if f.State >= gtfparser.SockZombie {
+		if f.State >= tfe.SockZombie {
 			// tf frees the dead socket's host and port strings but keeps its address
 			host, port = "(null)", "(null)"
 		}
-		out = append(out, gtfparser.SocketInfo{
+		out = append(out, tfe.SocketInfo{
 			World: f.World, Host: host, Port: port, Addr: ip, State: f.State,
 			SSL: f.SSL, Login: !f.NoLogin, NewLines: f.Held + f.Unseen, OldLines: 0,
 			Active: !f.Foreground && f.Unseen > 0, LastRecv: f.LastRecv, LastSend: f.LastSend,
@@ -286,7 +292,7 @@ func (h *Host) Sockets() []gtfparser.SocketInfo {
 	return out
 }
 
-// LastKeyboard implements gtfparser.IdleHost.
+// LastKeyboard implements tfe.IdleHost.
 func (h *Host) LastKeyboard() time.Time {
 	if t := h.in.LastKeyTime(); !t.IsZero() {
 		return t
@@ -296,22 +302,22 @@ func (h *Host) LastKeyboard() time.Time {
 
 // ---- terminal facts and paging ----
 
-// Size implements gtfparser.TermHost (columns and lines of the screen).
+// Size implements tfe.TermHost (columns and lines of the screen).
 func (h *Host) Size() (int, int) { return h.c.TermSize() }
 
-// KeyCode implements gtfparser.KeyHost for xterm-compatible terminals.
+// KeyCode implements tfe.KeyHost for xterm-compatible terminals.
 func (h *Host) KeyCode(name string) string { return KeyCode(name) }
 
-// WinLines implements gtfparser.WindowHost.
+// WinLines implements tfe.WindowHost.
 func (h *Host) WinLines() int { return h.c.WinLines() }
 
-// MorePaused implements gtfparser.MoreHost.
+// MorePaused implements tfe.MoreHost.
 func (h *Host) MorePaused(world string) bool { return h.c.Paused(world) }
 
-// MoreSize implements gtfparser.MoreHost.
+// MoreSize implements tfe.MoreHost.
 func (h *Host) MoreSize(flags, world string) int { return h.c.Held(world) }
 
-// MoreScroll implements gtfparser.MoreHost (morescroll).
+// MoreScroll implements tfe.MoreHost (morescroll).
 func (h *Host) MoreScroll(n int) int {
 	d := h.c.ScrollMore(n)
 	h.c.ScheduleRender()
@@ -320,7 +326,7 @@ func (h *Host) MoreScroll(n int) int {
 
 // ---- lines, prompts, limits, help ----
 
-// DisplayLine implements gtfparser.LineHost (fake_recv after triggers).
+// DisplayLine implements tfe.LineHost (fake_recv after triggers).
 func (h *Host) DisplayLine(world, line string) {
 	if !h.c.HasSession(world) {
 		h.Echo(line)
@@ -329,24 +335,24 @@ func (h *Host) DisplayLine(world, line string) {
 	h.c.DisplayGameLine(world, line)
 }
 
-// SetPrompt implements gtfparser.PromptHost.
+// SetPrompt implements tfe.PromptHost.
 func (h *Host) SetPrompt(world, text string) { h.c.SetPrompt(world, text) }
 
-// Redraw implements gtfparser.LimitHost: a /limit filter changed.
+// Redraw implements tfe.LimitHost: a /limit filter changed.
 func (h *Host) Redraw(world string) int {
 	n := h.c.Refilter(world)
 	h.c.ScheduleRender()
 	return n
 }
 
-// Help implements gtfparser.HelpHost.
+// Help implements tfe.HelpHost.
 func (h *Host) Help(topic string) { h.c.Help(topic) }
 
 // ---- notifications ----
 
-// Notify implements gtfparser.Notifier: the interpreter tells the client about state changes the
+// Notify implements tfe.Notifier: the interpreter tells the client about state changes the
 // display or terminal must act on.
-func (h *Host) Notify(e gtfparser.Event) {
+func (h *Host) Notify(e tfe.Event) {
 	switch e.Kind {
 	case "world", "renameworld":
 		if e.Kind == "renameworld" && len(e.Args) >= 2 {
@@ -404,4 +410,25 @@ func atoi(s string, def int) int {
 		return -n
 	}
 	return n
+}
+
+// OpClient is a Client that performs what a script waits for.
+type OpClient interface {
+	StartOp(tfe.OpRequest) error
+	CancelOp(id int)
+}
+
+// StartOp implements tfe.OpHost.
+func (h *Host) StartOp(r tfe.OpRequest) error {
+	if c, ok := h.c.(OpClient); ok {
+		return c.StartOp(r)
+	}
+	return fmt.Errorf("%s: %w", r.Kind, tfe.ErrNotSupported)
+}
+
+// CancelOp implements tfe.OpHost.
+func (h *Host) CancelOp(id int) {
+	if c, ok := h.c.(OpClient); ok {
+		c.CancelOp(id)
+	}
 }

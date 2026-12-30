@@ -6,7 +6,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -58,7 +57,7 @@ func (f *fakeUpdater) SetAuto(a bool) error { f.mu.Lock(); f.info.Auto = a; f.mu
 func newUpdateEngine(t *testing.T, u AppUpdater) (*Engine, *recorder) {
 	t.Helper()
 	r := &recorder{}
-	e, err := New(Options{Emit: r, Version: "0.4.1", Home: t.TempDir(), NoRC: true, TFLib: os.Getenv("TFLIBDIR"), HTTP: offlineHTTP(), Updater: u})
+	e, err := New(Options{Emit: r, Version: "0.4.1", Home: t.TempDir(), NoRC: true, HTTP: offlineHTTP(), Updater: u})
 	if err != nil {
 		t.Fatal(err)
 	}

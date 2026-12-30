@@ -18,10 +18,10 @@ package engine
 //   - TF's sends reach main through the TF context's MainPort.
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // ctxState is the engine's contexts (loop-owned, except what core makes safe).
@@ -91,7 +91,7 @@ type lineIn struct {
 
 // tfVerdict is TF's part of a line: its triggers' result and the line with TF's attributes.
 type tfVerdict struct {
-	res   *gtfparser.LineResult
+	res   *tfe.LineResult
 	shown []gui.Span
 	note  *gui.A11y // what /a11y said about the line (a11ycmd.go)
 }
@@ -100,17 +100,17 @@ type tfVerdict struct {
 // watchname.
 func (e *Engine) lineTF(j *core.LineJob, done func(any)) {
 	in := j.Line.(*lineIn)
-	var res *gtfparser.LineResult
+	var res *tfe.LineResult
 	if in.old { // TF's gags and highlights, and no macro body
 		e.withWorld(in.s, func() {
-			res = e.in.ProcessText(gtfparser.LineInput{Text: in.plain, World: in.s.id(), Dry: true})
+			res = e.in.ProcessText(tfe.LineInput{Text: in.plain, World: in.s.id(), Dry: true})
 		})
 		done(&tfVerdict{res: res, shown: e.overlay(in.spans, res)})
 		return
 	}
 	e.withWorld(in.s, func() {
 		e.a11yBegin(in.s.id())
-		res = e.in.ProcessText(gtfparser.LineInput{Text: in.plain, World: in.s.id()})
+		res = e.in.ProcessText(tfe.LineInput{Text: in.plain, World: in.s.id()})
 		// tf gags a line its watchdog or watchname catches, after the triggers ran
 		if !res.Gag && e.in.CheckWatch(in.s.id(), res.Line.Text) {
 			res.Gag = true

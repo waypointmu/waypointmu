@@ -5,10 +5,10 @@ package engine
 import (
 	"strconv"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // install registers the client's own commands next to TinyFugue's.
@@ -23,8 +23,7 @@ func (e *Engine) install() {
 		"a11y":      e.cmdA11y,      // a11ycmd.go
 	}
 	e.in.RegisterCommand("charset_menu", e.cmdCharsetMenu) // charsetcmd.go (cairn-charset.tf)
-	e.in.SetVar("wpmu_has_charset_menu", "1")
-	e.in.RegisterCommand("devtools", e.cmdDevtools) // relays.go
+	e.in.RegisterCommand("devtools", e.cmdDevtools)        // relays.go
 	e.in.RegisterCommand("developertools", e.cmdDevtools)
 	e.registerScreenCommand(objeditCommand) // screens.go: the object editor is a package
 	e.wrapEditCommand()                     // screens.go: /edit #123 and /edit #123/ATTRIBUTE open it too
@@ -38,9 +37,9 @@ func (e *Engine) install() {
 		e.installLogDir()
 	}
 	for name, f := range cmds {
-		e.in.RegisterCommand(name, func(_ *gtfparser.Interp, args string) gtfparser.Value {
+		e.in.RegisterCommand(name, func(_ *tfe.Interp, args string) tfe.Value {
 			f(args)
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		})
 	}
 }

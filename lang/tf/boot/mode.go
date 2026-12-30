@@ -11,8 +11,8 @@ import (
 
 // Mode is how a client starts: the graded start options (docs/design/08, "Errors and safe mode").
 type Mode struct {
-	Safe     bool   // --safe: no cairn-tf, libraries, startup files or activation; the world list only
-	NoStdlib bool   // --no-stdlib: no cairn-tf and no library checks; tf-lib and the startup files still load
+	Safe     bool   // --safe: no cairn-gtf, libraries, startup files or activation; the world list only
+	NoStdlib bool   // --no-stdlib: no cairn-gtf and no library checks; the engine's library and the startup files still load
 	NoRC     bool   // --no-rc: no startup files
 	NoExt    bool   // --no-ext: no activation (extensions, enabled modules, session restore)
 	Stdlib   string // --stdlib=<path>: another entry point (file) or standard library (folder)
@@ -103,7 +103,7 @@ func (m Mode) Banner() []string {
 		default:
 			var p []string
 			if m.NoStdlib {
-				p = append(p, "without cairn-tf and its library checks")
+				p = append(p, "without cairn-gtf and its library checks")
 			}
 			if m.NoRC {
 				p = append(p, "without your startup files")
@@ -118,19 +118,29 @@ func (m Mode) Banner() []string {
 	return out
 }
 
-// EntryName is the entry point's file name for a front end ("tui", "gui").
-func EntryName(front string) string { return "stdlib.wpmu-" + front + ".tf" }
+// LibID is the standard library's id in the registry and in libNeeds: cairn-gtf, WaypointMU's
+// library over the engine's own (tfe/gtflib).
+const LibID = "cairn-gtf"
 
-// Common is the file both entry points load first.
-const Common = "stdlib.wpmu.tf"
+// entryNames are cairn-gtf's entry point, first one found: a release holds the bundle, a
+// waypointmu-libs checkout the script.
+var entryNames = []string{LibID + ".gtfx", LibID + ".tf"}
 
-// LibID is the standard library's id in the registry and in libNeeds.
-const LibID = "cairn-tf"
+// EntryFile is the entry point in a folder, when it holds one that can be read.
+func EntryFile(dir string) (string, bool) {
+	for _, n := range entryNames {
+		p := filepath.Join(dir, n)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() && readable(p) == nil {
+			return p, true
+		}
+	}
+	return "", false
+}
 
-// Entry finds the entry point to load: --stdlib's file or folder, else cairn-tf's. dir is the
-// folder its relative loads are found in (%wpmu_cairn). With no cairn-tf and no --stdlib, entry
+// Entry finds the entry point to load: --stdlib's file or folder, else cairn-gtf's. dir is the
+// folder its relative loads are found in (%wpmu_cairn). With no cairn-gtf and no --stdlib, entry
 // is "" (the fixed order). An error means --stdlib names something unusable: start in safe mode.
-func Entry(m Mode, front, cairnDir string) (entry, dir string, err error) {
+func Entry(m Mode, cairnDir string) (entry, dir string, err error) {
 	if m.Stdlib != "" {
 		p := m.Stdlib
 		if abs, err := filepath.Abs(p); err == nil {
@@ -141,23 +151,24 @@ func Entry(m Mode, front, cairnDir string) (entry, dir string, err error) {
 			return "", "", fmt.Errorf("--stdlib %s: %w", m.Stdlib, err)
 		}
 		if st.IsDir() {
-			dir, entry = p, filepath.Join(p, EntryName(front))
-		} else {
-			dir, entry = filepath.Dir(p), p
+			e, ok := EntryFile(p)
+			if !ok {
+				return "", "", fmt.Errorf("--stdlib %s: no %s in it", m.Stdlib, strings.Join(entryNames, " or "))
+			}
+			return e, p, nil
 		}
-		if err := readable(entry); err != nil {
+		if err := readable(p); err != nil {
 			return "", "", fmt.Errorf("--stdlib %s: %w", m.Stdlib, err)
 		}
-		return entry, dir, nil
+		return p, filepath.Dir(p), nil
 	}
 	if cairnDir == "" {
 		return "", "", nil
 	}
-	entry = filepath.Join(cairnDir, EntryName(front))
-	if readable(entry) != nil {
-		return "", "", nil
+	if e, ok := EntryFile(cairnDir); ok {
+		return e, cairnDir, nil
 	}
-	return entry, cairnDir, nil
+	return "", "", nil
 }
 
 func readable(p string) error {

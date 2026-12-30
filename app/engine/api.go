@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui"
 )
 
@@ -91,7 +91,7 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 			info = s.info()
 			return
 		}
-		if !e.defineWorld(gtfparser.WorldInfo{Name: name, Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
+		if !e.defineWorld(tfe.WorldInfo{Name: name, Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
 			Character: w.Character, Password: w.Password, SSL: w.TLS, Charset: w.Charset}) {
 			err = errors.New("TfScript refused the world definition for " + name)
 			return
@@ -119,7 +119,7 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 		} else {
 			delete(e.devHTTP, name)
 		}
-		if err = e.host.ConnectWith(name, gtfparser.ConnectOptions{Foreground: !w.Background, Background: w.Background, SSL: w.TLS}); err != nil {
+		if err = e.host.ConnectWith(name, tfe.ConnectOptions{Foreground: !w.Background, Background: w.Background, SSL: w.TLS}); err != nil {
 			delete(e.pending, name)
 			return
 		}

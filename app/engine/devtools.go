@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Developer Tools (waypointmu docs/design/17-devtools.md): every connection's telnet tap, the
@@ -126,7 +126,7 @@ func (e *Engine) devtoolsEval(lang, world, code string) devtools.Result {
 				done <- fail(err.Error())
 			}
 		case "tf":
-			var v gtfparser.Value
+			var v tfe.Value
 			var err error
 			run := func() {
 				if expr, ok := strings.CutPrefix(strings.TrimSpace(code), "="); ok {
@@ -186,7 +186,7 @@ var errNoPanels = errors.New("panel focus is not available here")
 // /winnav next|prev|left|right|up|down|goto <n|name>|close [panel]|world|focus [on|off|toggle]|hints|
 // zoom|list|keys: panel focus (waypointmu docs/design/13-ui-api.md). Panels live in the window, so
 // the operation goes to it (the "winnav" event); keys lists the bindings that run /winnav
-// (cairn-tf's cairn-kbbind.tf, or the user's).
+// (cairn-gtf's cairn-kbbind.tf, or the user's).
 func (e *Engine) cmdWinnav(args string) {
 	op, arg, _ := strings.Cut(strings.TrimSpace(args), " ")
 	op = strings.ToLower(op)
@@ -197,12 +197,12 @@ func (e *Engine) cmdWinnav(args string) {
 		n := 0
 		for _, b := range e.in.Bindings() {
 			if strings.Contains(b.Macro.Body, "/winnav") {
-				e.echo("% " + gtfparser.AsciiToPrint(b.Seq) + "  " + strings.TrimSpace(b.Macro.Body))
+				e.echo("% " + tfe.AsciiToPrint(b.Seq) + "  " + strings.TrimSpace(b.Macro.Body))
 				n++
 			}
 		}
 		if n == 0 {
-			e.echo("% No key runs /winnav: the panel keys come with the cairn-tf library (cairn-kbbind.tf).")
+			e.echo("% No key runs /winnav: the panel keys come with the cairn-gtf library (cairn-kbbind.tf).")
 		}
 	default:
 		_, _ = e.focusAPI(e.xworld, op, strings.TrimSpace(arg))

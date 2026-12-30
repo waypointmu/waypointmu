@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 type protoFake struct {
@@ -25,9 +25,9 @@ func (f *protoFake) ScriptMSDP(w, n string, v any) error {
 func TestProtocolFunctions(t *testing.T) {
 	f := &protoFake{}
 	h := NewHost(f)
-	in := gtfparser.New(h)
+	in := tfe.New(h)
 	h.Attach(in)
-	in.Run(`/test gmcp('Core.Ping {"a":1}', 'w'), msdp("LIST={ a b }")`)
+	in.ExecFull(`/test gmcp('Core.Ping {"a":1}', 'w'), msdp("LIST={ a b }")`)
 	want := `[gmcp|w|Core.Ping|{"a":1} msdp||LIST|[a b]]`
 	if got := fmt.Sprint(f.sent); got != want {
 		t.Fatalf("sent %s", got)

@@ -3,7 +3,7 @@
 package boot
 
 // ondemand.go: libraries fetched when a feature first needs them (pkg.Need.OnDemand; ruling R6,
-// docs/design/16 2.6 and 25 4.4). Start-up offers only the start needs (tf-lib, cairn-tf); the JS UI
+// docs/design/16 2.6 and 25 4.4). Start-up offers only the start needs (cairn-gtf, help); the JS UI
 // library is offered when JavaScript first runs, Mudlet's Lua library when a Mudlet package chooses it (pkg/mpkg). Every download is
 // still verified (signature and sha256, pkg.Libs) and installed only with the person's consent.
 //

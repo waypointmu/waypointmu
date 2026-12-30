@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/waypointmu/app/config"
 )
@@ -27,7 +27,7 @@ type watchDialer struct {
 	before func(world string)
 }
 
-func (d *watchDialer) Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error) {
+func (d *watchDialer) Dial(ctx context.Context, w tfe.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error) {
 	d.mu.Lock()
 	f := d.before
 	d.mu.Unlock()

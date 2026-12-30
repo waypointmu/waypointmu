@@ -13,7 +13,6 @@ import (
 
 func managedEngine(t *testing.T, data string, managed func(string) (string, bool)) *Engine {
 	t.Helper()
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
 	e, err := New(Options{Emit: &recorder{}, Version: "test", Home: t.TempDir(), DataDir: data, NoRC: true, HTTP: offlineHTTP(), Managed: managed})

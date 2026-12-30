@@ -10,27 +10,27 @@ import (
 	"path"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // installJail defines /wpmu_jail <command> [why], obeyed only while the system loader runs.
 func (e *Engine) installJail() {
-	e.in.RegisterCommand("wpmu_jail", func(_ *gtfparser.Interp, args string) gtfparser.Value {
+	e.in.RegisterCommand("wpmu_jail", func(_ *tfe.Interp, args string) tfe.Value {
 		name, why, _ := strings.Cut(strings.TrimSpace(args), " ")
 		name = strings.ToLower(strings.TrimPrefix(name, "/"))
 		if !e.loadingSystem || name == "" || name == "wpmu_jail" {
 			e.echo("% /wpmu_jail is for the program's own startup file.")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		refusal := "% /" + name + " is not available on this device."
 		if why = strings.TrimSpace(why); why != "" {
 			refusal += " " + why
 		}
-		e.in.RegisterCommand(name, func(_ *gtfparser.Interp, _ string) gtfparser.Value {
+		e.in.RegisterCommand(name, func(_ *tfe.Interp, _ string) tfe.Value {
 			e.echo(refusal)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		})
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	})
 }
 
@@ -40,7 +40,7 @@ func (e *Engine) installLogDir() {
 	if !ok {
 		return
 	}
-	e.in.RegisterCommand("log", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	e.in.RegisterCommand("log", func(in *tfe.Interp, args string) tfe.Value {
 		return plain(in, logArgs(args, e.o.LogDir))
 	})
 }

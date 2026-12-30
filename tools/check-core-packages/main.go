@@ -177,7 +177,7 @@ func files(label, name, dir string, rename func(string) string) {
 // two system libraries of the bundle and the engine's cairn. Everything else the build carries (help, layout-core,
 // Art Kit, the widgets, the Object Editor) is baked: shipped as a default, kept current at build time by this check,
 // and the user's like any package (they may update it). cmd/wpmu-web/managed.go keeps the same list.
-var managedIDs = map[string]bool{"tf-lib": true, "cairn-tf": true, "cairn-js": true, "cairn-lua": true}
+var managedIDs = map[string]bool{"cairn-gtf": true, "cairn-js": true, "cairn-lua": true}
 
 func class(name string) string {
 	if managedIDs[name] {

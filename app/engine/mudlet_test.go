@@ -63,7 +63,7 @@ func newMudletEngine(t *testing.T) (*Engine, *recorder) {
 	t.Helper()
 	t.Setenv("WPMU_MUDLET_LUA", mudletLuaForTest(t))
 	r := &recorder{}
-	e, err := New(Options{Emit: r, Version: "test", Home: t.TempDir(), DataDir: t.TempDir(), NoRC: true, TFLib: os.Getenv("TFLIBDIR")})
+	e, err := New(Options{Emit: r, Version: "test", Home: t.TempDir(), DataDir: t.TempDir(), NoRC: true})
 	if err != nil {
 		t.Fatal(err)
 	}

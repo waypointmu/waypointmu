@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // NeedsPlain is the EndReason of a session that waits for the player: connect without encryption?
@@ -27,7 +27,7 @@ const (
 
 // plainWhy is why the connection about to be made may not drop to plain by itself, and so has to be
 // asked about if it fails ("": nothing to ask).
-func (e *Engine) plainWhy(s *session, w gtfparser.WorldInfo) string {
+func (e *Engine) plainWhy(s *session, w tfe.WorldInfo) string {
 	r, ok := e.route(w)
 	if !e.phone() || !ok || r.Choice != "" && r.Choice != "auto" {
 		return ""
@@ -123,7 +123,7 @@ func (e *Engine) AllowPlain(id string, always bool) (SessionInfo, error) {
 }
 
 // relayTarget sets what the relay is asked for: the game's address, TLS, or (mode) to find out.
-func (e *Engine) relayTarget(w gtfparser.WorldInfo) (gtfparser.WorldInfo, string) {
+func (e *Engine) relayTarget(w tfe.WorldInfo) (tfe.WorldInfo, string) {
 	r, ok := e.route(w)
 	switch {
 	case ok && r.Choice == KindPlain:

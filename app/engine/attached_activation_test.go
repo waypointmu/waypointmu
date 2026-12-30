@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/pkg/stdtest"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // installAttached installs a world package into an attached world under name and answers the
@@ -71,8 +71,8 @@ func actOf(e *Engine, world, id string) (a mpkg.Activation, state string) {
 func TestAttachedActivationOneKey(t *testing.T) {
 	const id = "dev/me/chat"
 	e, r := newEngine(t)
-	e.o.Worlds = func() []gtfparser.WorldInfo {
-		return []gtfparser.WorldInfo{{Name: "trek", Host: "trek.example", Port: "4201", ID: "saved1"}}
+	e.o.Worlds = func() []tfe.WorldInfo {
+		return []tfe.WorldInfo{{Name: "trek", Host: "trek.example", Port: "4201", ID: "saved1"}}
 	}
 	run := attachWorld(t, e, "cobramush")
 	installAttached(t, e, r, "elsewhere", id) // a direct world has it (and so it stays when the attached one drops it)

@@ -5,7 +5,7 @@ package tf
 import (
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Client is what the TF host needs from the program that embeds it (wpmu today). It is a set of
@@ -27,19 +27,19 @@ type Target struct {
 // RecalledOutput is an optional part of Output: a client that shows /recall's lines in their display
 // form (the colours they had) and in its normal output style.
 type RecalledOutput interface {
-	PrintRecalled(t Target, prefix string, l gtfparser.HistLine)
+	PrintRecalled(t Target, prefix string, l tfe.HistLine)
 }
 
 // Output puts text on screens.
 type Output interface {
 	// PrintAttr adds one attributed line to t's screen. It reports true when the client took the
 	// line for something else (a remote command capturing output) and nothing was displayed.
-	PrintAttr(t Target, s gtfparser.AttrString) bool
+	PrintAttr(t Target, s tfe.AttrString) bool
 	// PrintText adds text carrying a TF attribute list (/echo -a), one line per newline.
 	PrintText(t Target, attrs, text string)
 	// WorldOutput shows s as a line of world's output (tf's world_output: history, log, screen,
 	// background activity). The world has an open or zombie session.
-	WorldOutput(world string, s gtfparser.AttrString)
+	WorldOutput(world string, s tfe.AttrString)
 	// DisplayGameLine shows a line as if world had sent it (fake_recv after triggers).
 	DisplayGameLine(world, line string)
 	// Alert places text on the status row (tf's alert()).
@@ -65,14 +65,14 @@ type Sessions interface {
 	// Send sends a line. world "" means the interpreter's current world, else the foreground
 	// session. It reports false when there is no such open session or sending failed.
 	Send(world, text string) bool
-	ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error
+	ConnectWorld(w tfe.WorldInfo, o tfe.ConnectOptions) error
 	FlushPartial(world string)
 	Zombie(world, reason string)
 	SetForeground(world string, quiet bool) // "" selects no world
 	SocketFacts() []SocketFacts             // oldest first
 	SetPrompt(world, text string)
 	RequestEcho(world string, on bool) // TELNET ECHO request; world resolves as for Send
-	WorldEvent(e gtfparser.Event)      // a world record changed ("world", "renameworld")
+	WorldEvent(e tfe.Event)            // a world record changed ("world", "renameworld")
 }
 
 // Terminal is the screen and keyboard.
@@ -93,7 +93,7 @@ type Terminal interface {
 type SocketFacts struct {
 	World, Host, Port string
 	Addr              string // the connected address as "ip port", "" until known
-	State             gtfparser.SockState
+	State             tfe.SockState
 	SSL, NoLogin      bool
 	Held, Unseen      int
 	Foreground        bool

@@ -3,27 +3,21 @@
 package engine
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// cairnEngine starts the engine as the app starts: cairn-tf's entry point (the pinned copy in
-// testdata/libs) loads tf-lib (a stand-in stdlib.tf whose /addworld is a macro, as tf-lib's is)
-// with /load, then cairn-worlds.tf, whose /addworld and /listworlds open the World manager.
+// cairnEngine starts the engine as the app starts: cairn-gtf's entry point (the copy in
+// testdata/libs) loads the engine's library, then cairn-worlds.tf, whose /addworld and /listworlds
+// open the World manager.
 func cairnEngine(t *testing.T) (*Engine, *recorder) {
 	t.Helper()
 	libs, err := filepath.Abs("testdata/libs")
 	if err != nil {
 		t.Fatal(err)
 	}
-	tflib := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tflib, "stdlib.tf"), []byte("/def -i addworld = /echo stdlib addworld\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv("WPMU_SCRIPTLIBS", libs)
-	t.Setenv("TFLIBDIR", tflib)
 	home := t.TempDir()
 	r := &recorder{}
 	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: filepath.Join(home, ".wpmu"), NoRC: true})
@@ -34,7 +28,7 @@ func cairnEngine(t *testing.T) (*Engine, *recorder) {
 	t.Cleanup(e.Close)
 	eventually(t, r, "boot-done", func() bool { return len(r.named("boot-done")) == 1 })
 	if !e.boot.Cairn() {
-		t.Fatal("cairn-tf did not run the start-up")
+		t.Fatal("cairn-gtf did not run the start-up")
 	}
 	if r.has("Redefined macro addworld") || r.has("conflicts with the builtin") {
 		t.Fatalf("cairn-worlds.tf was not quiet:\n%s", r.dump())
@@ -71,7 +65,7 @@ func TestTypedWorldCommandsOpenTheWorldManager(t *testing.T) {
 		t.Fatalf("dialogs %q", n)
 	}
 	if r.has("stdlib addworld") {
-		t.Fatal("tf-lib's /addworld ran: cairn-tf's should have replaced it")
+		t.Fatal("tf-lib's /addworld ran: cairn-gtf's should have replaced it")
 	}
 	typeLine(e, "/addworld -Ttiny mygame bob sekrit mud.example 4201")
 	var ok bool
@@ -110,8 +104,8 @@ func TestScriptWorldCommandsAreTF(t *testing.T) {
 	eventually(t, r, "the world manager", func() bool { return len(dialogNamesSeen(r)) == 1 })
 }
 
-// A /def addworld or /def listworlds of the player's own (a startup file runs after cairn-tf)
-// replaces cairn-tf's, typed or not.
+// A /def addworld or /def listworlds of the player's own (a startup file runs after cairn-gtf)
+// replaces cairn-gtf's, typed or not.
 func TestOwnWorldMacrosWin(t *testing.T) {
 	e, r := cairnEngine(t)
 	e.Exec("", "/def addworld = /echo mine")
@@ -145,11 +139,14 @@ func TestWpmuDialog(t *testing.T) {
 	eventually(t, r, "the unknown name", func() bool { return r.has("no window named klingon (names: " + names + ")") })
 	// package-settings needs a package id, and a package that is in the library
 	e.Exec("", "/set v=$[wpmu_dialog(\"package-settings\")]")
-	if e.Var("v") != "0" || !r.has("a package id expected") {
+	// messages reach the client after the command returns: wait for them
+	eventually(t, r, "the message about the package id", func() bool { return r.has("a package id expected") })
+	if e.Var("v") != "0" {
 		t.Fatalf("package-settings without a package: %q", e.Var("v"))
 	}
 	e.Exec("", "/set v=$[wpmu_dialog(\"package-settings\", \"nope/nope\")]")
-	if e.Var("v") != "0" || !r.has("not in the package library") {
+	eventually(t, r, "the message about the library", func() bool { return r.has("not in the package library") })
+	if e.Var("v") != "0" {
 		t.Fatalf("package-settings of an unknown package: %q", e.Var("v"))
 	}
 	e.Exec("", "/set v=$[wpmu_dialog(\"worlds\", \"x y\")]")

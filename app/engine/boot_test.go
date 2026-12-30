@@ -10,28 +10,27 @@ import (
 	"github.com/waypointmu/waypointmu/ledger"
 )
 
-// fakeCairn is a development copy of cairn-tf ($WPMU_SCRIPTLIBS/cairn-tf) whose GUI entry point
+// fakeCairn is a development copy of cairn-gtf ($WPMU_SCRIPTLIBS/cairn-gtf) whose entry point
 // records that it ran, asks one question, and finishes the start-up when it is answered.
 func fakeCairn(t *testing.T) string {
 	t.Helper()
 	dev := t.TempDir()
-	d := filepath.Join(dev, "cairn-tf")
+	d := filepath.Join(dev, "cairn-gtf")
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(d, "stdlib.wpmu.tf"), []byte("/set cairn_common=1\n"), 0o644)
-	os.WriteFile(filepath.Join(d, "stdlib.wpmu-gui.tf"), []byte(`/eval /load -q %{wpmu_cairn}/stdlib.wpmu.tf
-/eval /set cairn_entry=%{wpmu_front}
+	os.WriteFile(filepath.Join(d, "common.tf"), []byte("/set cairn_common=1\n"), 0o644)
+	os.WriteFile(filepath.Join(d, "cairn-gtf.tf"), []byte(`/eval /load -q %{wpmu_cairn}/common.tf
+/eval /set cairn_entry=%{gtf_front}
 /def -i answered = /set got=%1%; /wpmu_boot worlds%; /wpmu_boot startup%; /wpmu_boot done
 /wpask -canswered -dy -tStart Go on?
 `), 0o644)
 	return dev
 }
 
-// The client loads cairn-tf's GUI entry point; a /wpask from it is a dialog; start-up finishes
+// The client loads cairn-gtf's entry point as the GUI; a /wpask from it is a dialog; start-up finishes
 // (boot-done) once it is answered.
 func TestBootRunsCairnGUIEntry(t *testing.T) {
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_SCRIPTLIBS", fakeCairn(t))
 	home := t.TempDir()
 	r := &recorder{}
@@ -63,9 +62,8 @@ func TestBootRunsCairnGUIEntry(t *testing.T) {
 	}
 }
 
-// Safe mode loads no library, not even cairn-tf, and says how to repair.
+// Safe mode loads no library, not even cairn-gtf, and says how to repair.
 func TestBootSafeMode(t *testing.T) {
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_SCRIPTLIBS", fakeCairn(t))
 	home := t.TempDir()
 	r := &recorder{}
@@ -90,7 +88,6 @@ func TestBootSafeMode(t *testing.T) {
 
 // Preferences writes the decisions both clients share, and reads them back.
 func TestLibDecisionsFromPreferences(t *testing.T) {
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_SCRIPTLIBS", "")
 	home := t.TempDir()
 	data := filepath.Join(home, ".wpmu")
@@ -104,18 +101,18 @@ func TestLibDecisionsFromPreferences(t *testing.T) {
 	if err := e.SetLibDecision("mudlet-lua", "declined"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.SetLibAutoUpdate("tf-lib", "off"); err != nil {
+	if err := e.SetLibAutoUpdate("help", "off"); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.SetLibDecision("mudlet-lua", "maybe"); err == nil {
 		t.Fatal("an unknown decision was accepted")
 	}
 	l := ledger.Open(data)
-	if l.Lib("mudlet-lua").Decision != "declined" || l.Lib("tf-lib").AutoUpdate != "off" {
-		t.Fatalf("ledger %+v %+v", l.Lib("mudlet-lua"), l.Lib("tf-lib"))
+	if l.Lib("mudlet-lua").Decision != "declined" || l.Lib("help").AutoUpdate != "off" {
+		t.Fatalf("ledger %+v %+v", l.Lib("mudlet-lua"), l.Lib("help"))
 	}
 	for _, le := range e.Libraries() {
-		if le.ID == "mudlet-lua" && le.Decision != "declined" || le.ID == "tf-lib" && le.AutoUpdate != "off" {
+		if le.ID == "mudlet-lua" && le.Decision != "declined" || le.ID == "help" && le.AutoUpdate != "off" {
 			t.Fatalf("entry %+v", le)
 		}
 	}

@@ -24,16 +24,16 @@ func TestGameTypeTF(t *testing.T) {
 		Set:  func(w, g string) error { _, err := d.SetOverride(g, session.GameSourceUser); return err },
 		Echo: func(s string) { echoes = append(echoes, s) },
 	})
-	if v, _ := in.Eval(`gametype("Typhon")`); v.String() != "cobramush" {
+	if v, _ := in.EvalExpr(`gametype("Typhon")`); v.String() != "cobramush" {
 		t.Fatalf("gametype() = %q", v.String())
 	}
-	if v, _ := in.Eval(`gametype_info("family", "Typhon")`); v.String() != "mush" {
+	if v, _ := in.EvalExpr(`gametype_info("family", "Typhon")`); v.String() != "mush" {
 		t.Fatalf("family = %q", v.String())
 	}
-	if v, _ := in.Eval(`gametype_info("confidence", "Typhon")`); v.String() != "0.95" {
+	if v, _ := in.EvalExpr(`gametype_info("confidence", "Typhon")`); v.String() != "0.95" {
 		t.Fatalf("confidence = %q", v.String())
 	}
-	if v, _ := in.Eval(`gametype("Nowhere")`); v.String() != "" {
+	if v, _ := in.EvalExpr(`gametype("Nowhere")`); v.String() != "" {
 		t.Fatalf("not connected = %q", v.String())
 	}
 	in.Exec("/gametype -wTyphon")

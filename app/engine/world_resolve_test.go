@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A world held by a relay must resolve by every name it goes by: the name the user defined it
@@ -14,7 +14,7 @@ func TestResolveWorldRelayNames(t *testing.T) {
 	_ = e.Do(func() {
 		e.att.worlds = map[string]*attWorld{key: {key: key, window: tab, open: true}}
 		e.att.byWin = map[string]string{tab: key}
-		if !e.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"}) {
+		if !e.in.DefineWorld(tfe.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"}) {
 			t.Fatal("DefineWorld trek failed")
 		}
 	})
@@ -35,11 +35,11 @@ func TestResolveWorldRelayNames(t *testing.T) {
 		})
 	}
 	_ = e.Do(func() {
-		e.in.SetCurrentWorld("trek")
+		e.in.SetWorld("trek")
 		if ref, ok := e.resolveWorld(""); !ok || ref.attach == nil || ref.attach.key != key {
 			t.Errorf("current world trek: resolveWorld(\"\") = %+v, %v", ref, ok)
 		}
-		e.in.SetCurrentWorld("")
+		e.in.SetWorld("")
 		if _, ok := e.resolveWorld("nosuchworld"); ok {
 			t.Error("an unknown name resolved")
 		}
@@ -55,7 +55,7 @@ func TestResolveWorldPrefersOpenRelay(t *testing.T) {
 			shut: {key: shut, window: "@aa/1", open: false},
 			open: {key: open, window: "@zz/1", open: true},
 		}
-		e.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"})
+		e.in.DefineWorld(tfe.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"})
 		if ref, ok := e.resolveWorld("trek"); !ok || ref.attach == nil || ref.attach.key != open {
 			t.Errorf("resolveWorld(trek) = %+v, %v; want the open relay %q", ref, ok, open)
 		}

@@ -367,8 +367,9 @@ func (m *Manager) stdHost(g *gmcpkg.Manager, world string, r gmcpkg.Installed) (
 				return true
 			}
 			// a yes for this session only is kept by the client's permission manager
-			if strings.HasPrefix(permission, gmcpkg.EnginePlatform+"/"+perm.GMCPSendPrefix) {
-				// sending GMCP: decided by Decide from the declaration and the install answer
+			if strings.HasPrefix(permission, gmcpkg.EnginePlatform+"/gmcp:") && engineCap(permission) != perm.GMCPSupports {
+				// GMCP, decided by Decide as for JavaScript: a send from the declaration and the
+				// install answer; the rest a package has in its own world (stdImplicit)
 				pm := m.o.Perms
 				return pm != nil && pm() != nil && pm().Check(m.stdPrincipal(world, id), engineCap(permission)) == perm.Allow
 			}

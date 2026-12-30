@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // tfHost is the interpreter's host: output goes to the test log.
@@ -25,7 +25,7 @@ func (h tfHost) Send(string, string) bool { return false }
 // fakeHost records what boot asks of the client. Background work runs at once; questions wait
 // in asks until answered (answerAll), as a person would.
 type fakeHost struct {
-	in      *gtfparser.Interp
+	in      *tfe.Interp
 	out     []string
 	steps   []string
 	present map[string]string // id -> dir
@@ -105,7 +105,7 @@ var needs = []pkg.Need{{ID: "tf-lib", Range: "^1.0.0"}, {ID: LibID, Range: "^1.0
 
 type rig struct {
 	t    *testing.T
-	in   *gtfparser.Interp
+	in   *tfe.Interp
 	h    *fakeHost
 	src  *fakeSource
 	b    *Boot
@@ -116,7 +116,7 @@ type rig struct {
 func newRig(t *testing.T, data string, mode Mode, present ...string) *rig {
 	t.Helper()
 	tflib, _ := filepath.Abs("testdata/tf-lib")
-	in := gtfparser.New(tfHost{t})
+	in := tfe.New(tfHost{t})
 	in.Warn = func(s string) { t.Log("warn: " + s) }
 	h := &fakeHost{in: in, present: map[string]string{}}
 	for _, id := range present {
@@ -134,7 +134,7 @@ func newRig(t *testing.T, data string, mode Mode, present ...string) *rig {
 }
 
 func (r *rig) start() {
-	d, _ := filepath.Abs("testdata/cairn-tf")
+	d, _ := filepath.Abs("testdata/cairn-gtf")
 	r.b.Start(d)
 }
 
@@ -239,7 +239,7 @@ func TestNoStdlibSkipsCairn(t *testing.T) {
 	r := newRig(t, t.TempDir(), Mode{NoStdlib: true}, "tf-lib", LibID)
 	r.start()
 	if r.b.Cairn() || r.in.FindMacro("wpmu_boot") != nil {
-		t.Fatal("--no-stdlib loaded cairn-tf")
+		t.Fatal("--no-stdlib loaded cairn-gtf")
 	}
 	if r.in.Var("wpmu_bootmode") != "no-stdlib" {
 		t.Fatalf("bootmode %q", r.in.Var("wpmu_bootmode"))
@@ -248,7 +248,7 @@ func TestNoStdlibSkipsCairn(t *testing.T) {
 
 func TestBrokenEntryStillRunsStartup(t *testing.T) {
 	d := t.TempDir()
-	os.WriteFile(filepath.Join(d, EntryName("tui")), []byte("/set order=broken\n"), 0o644)
+	os.WriteFile(filepath.Join(d, LibID+".tf"), []byte("/set order=broken\n"), 0o644)
 	r := newRig(t, t.TempDir(), Mode{}, "tf-lib", LibID)
 	r.b.Start(d)
 	if got, want := r.order(), "broken worlds startup activate restore done HOOK"; got != want {
@@ -288,7 +288,7 @@ func TestStdlibPathMissingFallsBackToSafe(t *testing.T) {
 
 func TestStdlibFolder(t *testing.T) {
 	d := t.TempDir()
-	os.WriteFile(filepath.Join(d, EntryName("tui")), []byte("/set order=custom\n/wpmu_boot done\n"), 0o644)
+	os.WriteFile(filepath.Join(d, LibID+".tf"), []byte("/set order=custom\n/wpmu_boot done\n"), 0o644)
 	r := newRig(t, t.TempDir(), Mode{Stdlib: d}, "tf-lib", LibID)
 	r.start()
 	if got, want := r.order(), "custom worlds startup activate restore done HOOK"; got != want {
@@ -367,7 +367,7 @@ func TestMigration(t *testing.T) {
 	os.WriteFile(filepath.Join(data, "libs.declined"), []byte("2026\n"), 0o644)
 	os.WriteFile(filepath.Join(data, "libs.upgrade-declined"), []byte("mudlet-lua ^1.0.0\n"), 0o644)
 	os.WriteFile(filepath.Join(data, "update-state.json"), []byte(`{"lastCheck":1764756000000,"available":"0.0.4"}`), 0o644)
-	in := gtfparser.New(tfHost{t})
+	in := tfe.New(tfHost{t})
 	h := &fakeHost{in: in, present: map[string]string{}}
 	New(in, Config{Front: "tui", Needs: needs, Source: &fakeSource{host: h}, Ledger: ledger.Open(data), Host: h,
 		Legacy: Legacy{Declined: filepath.Join(data, "libs.declined"), UpgradeDeclined: filepath.Join(data, "libs.upgrade-declined"), UpdateState: filepath.Join(data, "update-state.json")}})

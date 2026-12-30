@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 const idMarker = ";;; -i"
@@ -157,7 +157,7 @@ func parseAddworldCommand(text string) (line, id string, ok bool) {
 // readWorldFileIDs is readWorldFile plus the id each world's line carries, by lower-cased world
 // name ("" or absent: the line has none). A world line of the web client's /addworld spelling is
 // read too.
-func readWorldFileIDs(path string) ([]gtfparser.WorldInfo, map[string]string, error) {
+func readWorldFileIDs(path string) ([]tfe.WorldInfo, map[string]string, error) {
 	ids := map[string]string{}
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -166,10 +166,11 @@ func readWorldFileIDs(path string) ([]gtfparser.WorldInfo, map[string]string, er
 	}
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	changed := false
-	pending := ""
+	pending, at := "", -1
+	seen := map[string]bool{}
 	for i, l := range lines {
 		if id := markerID(l); id != "" {
-			pending = id
+			pending, at = id, i
 			continue
 		}
 		t := strings.TrimSpace(l)
@@ -186,6 +187,12 @@ func readWorldFileIDs(path string) ([]gtfparser.WorldInfo, map[string]string, er
 			id := own
 			if pending != "" {
 				id = pending
+				// the script engine refuses a world whose id another has: read it without
+				// one, and the store gives it its own
+				if seen[id] {
+					lines[at], changed = "", true
+				}
+				seen[id] = true
 			}
 			if idUsable(id) {
 				ids[strings.ToLower(name)] = id

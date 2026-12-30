@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Where the level comes from, first match wins:
@@ -51,7 +51,7 @@ func StartLevel(dataDir, front, env string) Level {
 // Bind keeps l's level following %diaglog and %wpstate_diaglog in the interpreter. Call it on the
 // interpreter's goroutine; the fronts' PollVars after every task reports the changes. An invalid
 // %diaglog is reported once through warn (may be nil) and ignored.
-func Bind(in *gtfparser.Interp, l *Log, warn func(string)) {
+func Bind(in *tfe.Interp, l *Log, warn func(string)) {
 	if in == nil || l == nil {
 		return
 	}

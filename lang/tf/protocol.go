@@ -3,7 +3,7 @@ package tf
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // ProtocolSender is an optional part of Client: a client that can send GMCP and MSDP for a
@@ -18,12 +18,12 @@ type ProtocolSender interface {
 //
 //	gmcp("Package.Name json" [, world])   1 if it was sent
 //	msdp("VAR=value" [, world])           "VAR={ a b }" sends a list
-func (h *Host) attachProtocol(in *gtfparser.Interp) {
+func (h *Host) attachProtocol(in *tfe.Interp) {
 	p, ok := h.c.(ProtocolSender)
 	if !ok {
 		return
 	}
-	args := func(v []gtfparser.Value) (text, world string) {
+	args := func(v []tfe.Value) (text, world string) {
 		if len(v) > 0 {
 			text = v[0].String()
 		}
@@ -32,16 +32,16 @@ func (h *Host) attachProtocol(in *gtfparser.Interp) {
 		}
 		return
 	}
-	in.RegisterFunction("gmcp", func(_ *gtfparser.Interp, v []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("gmcp", func(_ *tfe.Interp, v []tfe.Value) (tfe.Value, error) {
 		text, world := args(v)
 		pkg := strings.TrimSpace(text)
 		data := ""
 		if i := strings.IndexAny(pkg, " \t"); i >= 0 {
 			pkg, data = pkg[:i], strings.TrimSpace(pkg[i+1:])
 		}
-		return gtfparser.Bool(pkg != "" && p.ScriptGMCP(world, pkg, data) == nil), nil
+		return tfe.Bool(pkg != "" && p.ScriptGMCP(world, pkg, data) == nil), nil
 	})
-	in.RegisterFunction("msdp", func(_ *gtfparser.Interp, v []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("msdp", func(_ *tfe.Interp, v []tfe.Value) (tfe.Value, error) {
 		text, world := args(v)
 		name, val, _ := strings.Cut(text, "=")
 		name, val = strings.TrimSpace(name), strings.TrimSpace(val)
@@ -53,6 +53,6 @@ func (h *Host) attachProtocol(in *gtfparser.Interp) {
 			}
 			value = list
 		}
-		return gtfparser.Bool(name != "" && p.ScriptMSDP(world, name, value) == nil), nil
+		return tfe.Bool(name != "" && p.ScriptMSDP(world, name, value) == nil), nil
 	})
 }

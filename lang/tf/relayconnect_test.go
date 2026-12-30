@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 type relays struct {
@@ -115,7 +115,7 @@ func TestConnectRelayOptions(t *testing.T) {
 func TestConnectRelaySendsAWorldDefinedHere(t *testing.T) {
 	r := &relays{names: []string{"Nexus"}}
 	h, _ := relayHost(t, r)
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "Cave", Host: "cave.example.org", Port: "4201", SSL: true})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "Cave", Host: "cave.example.org", Port: "4201", SSL: true})
 	h.in.Exec("/connect -r Cave")
 	if len(r.worlds) != 1 || r.worlds[0] != (RelayWorld{Name: "Cave", Host: "cave.example.org", Port: 4201, TLS: true}) {
 		t.Fatalf("%+v", r.worlds)
@@ -144,9 +144,9 @@ func (r *routedRelays) RouteOf(w string) (string, string, bool) {
 
 func TestConnectUsesTheWorldsOwnRelay(t *testing.T) {
 	define := func(h *Host) {
-		h.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
-		h.in.DefineWorld(gtfparser.WorldInfo{Name: "plain", Host: "plain.example", Port: "4001"})
-		h.in.DefineWorld(gtfparser.WorldInfo{Name: "loop", Host: "127.0.0.1", Port: "4002"})
+		h.in.DefineWorld(tfe.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
+		h.in.DefineWorld(tfe.WorldInfo{Name: "plain", Host: "plain.example", Port: "4001"})
+		h.in.DefineWorld(tfe.WorldInfo{Name: "loop", Host: "127.0.0.1", Port: "4002"})
 	}
 	mk := func(def string) *routedRelays {
 		return &routedRelays{relays: relays{names: []string{"Nexus", "Attic"}, def: def},
@@ -227,7 +227,7 @@ func TestConnectUsesTheWorldsOwnRelay(t *testing.T) {
 func TestConnectWithoutRouteOfIsUnchanged(t *testing.T) {
 	r := &relays{names: []string{"Nexus"}}
 	h, f := relayHost(t, r)
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "trek", Host: "trek.example", Port: "4000"})
 	h.in.Exec("/connect trek")
 	if len(r.opened) != 0 || len(connects(f)) != 1 {
 		t.Fatalf("%v %q", r.opened, f.calls)

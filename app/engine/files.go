@@ -8,36 +8,47 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Every file a script, or a name a script sets, can make the engine open goes through here, so
 // that Options.Files (phones) confines it. Without Options.Files the host's files are used.
 
-// confine gives TinyFugue the view of the files and says where installed code is.
+// scriptOptions gives the interpreter the application's name and the view of the files.
+func (e *Engine) scriptOptions() []tfe.Option {
+	opts := []tfe.Option{tfe.WithIdentity(e.identity()), tfe.WithHome(e.named(e.o.Home)), tfe.WithPlatform(e.platform())}
+	if v := e.o.Files; v != nil {
+		opts = append(opts, tfe.WithFS(v.TF()))
+	}
+	return opts
+}
+
+// platformOS is %gtf_os; tests change it.
+var platformOS = runtime.GOOS
+
+// platform is what TinyFugue is told before any library loads (gtfparser2 SEAM-APP-77). The page or
+// the app draws the input line, so no editing keys are bound here; a phone or tablet is taken to
+// have no keyboard, as the app is not told when one is attached.
+func (e *Engine) platform() tfe.Platform {
+	p := tfe.Platform{Kind: "desktop", OS: platformOS, OwnEditor: true,
+		Capabilities: []string{"charset_menu", "dialogs"}} // /charset_menu (charsetcmd.go), wpmu_dialog
+	if e.phone() {
+		p.Kind, p.NoKeyboard = "mobile", true
+	}
+	return p
+}
+
+// confine gives TinyFugue the view of the files.
 func (e *Engine) confine() {
 	v := e.o.Files
 	if v == nil {
 		return
 	}
-	e.in.FS = v.TF()
 	// (asked by method, so this builds against a gtfparser that does not have it yet)
 	through, ok := any(e.in).(interface{ OpensThroughFS() bool })
 	e.in.Policy = v.Policy(ok && through.OpensThroughFS())
-	v.SetCode(func() (dirs, files []string) {
-		dirs = append(dirs, e.in.LibDirs...)
-		dirs = append(dirs, e.libDir)
-		for _, d := range []string{"pkgs", "lib", "libs", "packages/library", "cache/shipped", "cache/offers"} {
-			dirs = append(dirs, filepath.Join(e.data, filepath.FromSlash(d)))
-		}
-		// the engine's own startup files in its folder
-		for _, f := range []string{"gui.rc", "common.rc", "clientrc", "a11y-rules.tf"} {
-			files = append(files, filepath.Join(e.data, f))
-		}
-		if e.o.SystemLoader != "" {
-			files = append(files, e.o.SystemLoader)
-		}
-		return dirs, files
-	})
 }
 
 // readScript is a script's source by the name it was asked for: absolute, or relative to dir (on
@@ -101,4 +112,13 @@ func (h extHost) LocalDir(dir string) (string, error) {
 		return local(dir)
 	}
 	return dir, nil
+}
+
+// named is how scripts and messages name a real path: on a phone, its virtual name (fsview), so that
+// the interpreter is never handed a real one.
+func (e *Engine) named(path string) string {
+	if v := e.o.Files; v != nil {
+		return v.Virtual(path)
+	}
+	return path
 }

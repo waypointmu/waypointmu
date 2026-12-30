@@ -13,7 +13,7 @@ import (
 
 // The engine's debug server: the TF context and a world's Lua context are listed, a macro's body
 // comes as statement rows, a Lua chunk loaded after the runtime started keeps its source, and a
-// TF breakpoint that cannot pause is reported as "would pause".
+// TF breakpoint holds the run.
 func TestDebugServerContextsSourcesLogpoints(t *testing.T) {
 	e, r := newEngine(t)
 	var got []debug.Message
@@ -78,7 +78,7 @@ func TestDebugServerContextsSourcesLogpoints(t *testing.T) {
 		t.Fatalf("the console chunk's source is not kept: %+v", scripts)
 	}
 
-	// a breakpoint on a TF macro row: TF cannot pause in P1, so it logs "would pause"
+	// a breakpoint on a TF macro row holds the run
 	row := 1
 	call("Debugger.setBreakpoint", map[string]any{"location": debug.Location{Script: "tf:macro/dbgtest", Row: &row}})
 	if err := e.Do(func() { e.in.Exec("/dbgtest") }); err != nil {
@@ -88,16 +88,17 @@ func TestDebugServerContextsSourcesLogpoints(t *testing.T) {
 		select {
 		case m := <-gotCh:
 			got = append(got, m)
-			if m.Method == "Debugger.logpoint" {
-				var p debug.LogpointParams
+			if m.Method == "Debugger.paused" {
+				var p debug.PausedParams
 				_ = json.Unmarshal(m.Params, &p)
-				if !p.WouldPause || p.Ctx != "tf" {
-					t.Fatalf("logpoint %+v", p)
+				if p.Ctx != "tf" || p.Reason != "breakpoint" {
+					t.Fatalf("paused %+v", p)
 				}
+				call("Debugger.resume", map[string]string{"ctx": "tf"})
 				return
 			}
 		case <-time.After(5 * time.Second):
-			t.Fatalf("no Debugger.logpoint; got %d messages", len(got))
+			t.Fatalf("no Debugger.paused; got %+v", got)
 		}
 	}
 }

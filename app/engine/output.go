@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // ring keeps one screen's lines for the window's scrollback. Loop-owned.
@@ -367,7 +367,7 @@ func ansiSpans(text string) []gui.Span {
 }
 
 // attrSpans renders a TF attributed string.
-func (e *Engine) attrSpans(s gtfparser.AttrString) []gui.Span {
+func (e *Engine) attrSpans(s tfe.AttrString) []gui.Span {
 	var out []gui.Span
 	for _, sp := range s.Spans(tf.AttrCtx(e.in)) {
 		out = append(out, applyAttr(sp.Attr, gui.Span{S: sp.Text}))
@@ -379,20 +379,20 @@ func (e *Engine) attrSpans(s gtfparser.AttrString) []gui.Span {
 }
 
 // applyAttr applies a TF attribute to a span's style.
-func applyAttr(a gtfparser.Attr, s gui.Span) gui.Span {
-	if a&(gtfparser.AttrNone|gtfparser.AttrExclusive) != 0 {
+func applyAttr(a tfe.Attr, s gui.Span) gui.Span {
+	if a&(tfe.AttrNone|tfe.AttrExclusive) != 0 {
 		s = gui.Span{S: s.S, Link: s.Link, LinkKind: s.LinkKind, Hint: s.Hint}
 	}
-	if a&gtfparser.AttrUnderline != 0 {
+	if a&tfe.AttrUnderline != 0 {
 		s.U = true
 	}
-	if a&gtfparser.AttrReverse != 0 {
+	if a&tfe.AttrReverse != 0 {
 		s.Rev = true
 	}
-	if a&(gtfparser.AttrBold|gtfparser.AttrHilite) != 0 {
+	if a&(tfe.AttrBold|tfe.AttrHilite) != 0 {
 		s.B = true
 	}
-	if a&gtfparser.AttrItalic != 0 {
+	if a&tfe.AttrItalic != 0 {
 		s.I = true
 	}
 	if a.HasFg() {
@@ -406,19 +406,19 @@ func applyAttr(a gtfparser.Attr, s gui.Span) gui.Span {
 
 // overlay applies a trigger result's display attributes to the spans decoded from the line
 // (byte offsets in the plain text index both).
-func (e *Engine) overlay(spans []gui.Span, res *gtfparser.LineResult) []gui.Span {
+func (e *Engine) overlay(spans []gui.Span, res *tfe.LineResult) []gui.Span {
 	if res.Substituted {
 		return e.attrSpans(res.Line)
 	}
-	tfs := res.Spans(e.in)
-	if len(tfs) == 0 || (len(tfs) == 1 && tfs[0].Attr&gtfparser.AttrDisplay == 0) {
+	tfs := res.Line.Spans(e.in.AttrCtx())
+	if len(tfs) == 0 || (len(tfs) == 1 && tfs[0].Attr&tfe.AttrDisplay == 0) {
 		return spans
 	}
 	out := spans
 	at := 0
 	for _, sp := range tfs {
 		end := at + len(sp.Text)
-		if sp.Attr&gtfparser.AttrDisplay != 0 && end > at {
+		if sp.Attr&tfe.AttrDisplay != 0 && end > at {
 			out = splitAt(splitAt(out, at), end)
 			pos := 0
 			for i := range out {
@@ -463,7 +463,7 @@ func spansText(spans []gui.Span) string {
 // ---- tf.Output ----
 
 // PrintAttr implements tf.Output.
-func (e *Engine) PrintAttr(t tf.Target, s gtfparser.AttrString) bool {
+func (e *Engine) PrintAttr(t tf.Target, s tfe.AttrString) bool {
 	o := e.printTab(t)
 	switch {
 	case o.aw != nil:
@@ -488,7 +488,7 @@ func (e *Engine) PrintText(t tf.Target, attrs, text string) {
 // PrintRecalled implements tf.RecalledOutput: a line /recall brings back, in the colours it had and
 // in the output style of the game's lines, not as a message of the client's own. It is shown, not
 // recorded again.
-func (e *Engine) PrintRecalled(t tf.Target, prefix string, h gtfparser.HistLine) {
+func (e *Engine) PrintRecalled(t tf.Target, prefix string, h tfe.HistLine) {
 	var spans []gui.Span
 	if st, ok := h.Styled.([]gui.Span); ok && len(st) > 0 {
 		spans = slices.Clone(st)
@@ -518,7 +518,7 @@ func (e *Engine) PrintRecalled(t tf.Target, prefix string, h gtfparser.HistLine)
 }
 
 // WorldOutput implements tf.Output (tf's world_output: history, log, screen).
-func (e *Engine) WorldOutput(world string, t gtfparser.AttrString) {
+func (e *Engine) WorldOutput(world string, t tfe.AttrString) {
 	if s := e.sessions[world]; s != nil {
 		e.showWorldLineKind(s, gui.KindSystem, e.attrSpans(t), t.Text, nil)
 	}

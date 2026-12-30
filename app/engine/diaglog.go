@@ -5,9 +5,9 @@ package engine
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The diagnostics log (waypointmu docs/design/20-bug-reports.md, "The diagnostics log"): the app
@@ -90,11 +90,11 @@ func (e *Engine) diagSecret(pw string) {
 }
 
 // /diaglog [status|open|clear|tail [N]|level [<level>]]
-func (e *Engine) cmdDiaglog(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (e *Engine) cmdDiaglog(_ *tfe.Interp, args string) tfe.Value {
 	l := e.o.Diag
 	if l == nil {
 		e.echo("% diaglog: this client was started without a diagnostics log")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	ok := diaglog.Command(l, args, diaglog.Host{
 		Echo: e.echo,
@@ -108,7 +108,7 @@ func (e *Engine) cmdDiaglog(_ *gtfparser.Interp, args string) gtfparser.Value {
 		},
 	})
 	if ok {
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }

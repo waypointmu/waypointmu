@@ -18,7 +18,6 @@ const regTargets = `"targets":[{"platform":"waypointmu-engine","versions":"*","s
 // registryEngine is an engine whose registry is a fake one in a folder (no network).
 func registryEngine(t *testing.T, data string) *Engine {
 	t.Helper()
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
 	e, err := New(Options{Emit: &recorder{}, Version: "test", Home: t.TempDir(), DataDir: data, NoRC: true, HTTP: offlineHTTP()})

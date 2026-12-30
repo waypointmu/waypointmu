@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/tf"
@@ -24,6 +23,7 @@ import (
 	"github.com/waypointmu/waypointmu/net/telnet"
 	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // session is one world connection with its own screen (a tab in the window). Loop-owned. The
@@ -35,10 +35,10 @@ type session struct {
 	plainAsk    string    // why a failure has to be asked about rather than retried plain (plain.go)
 	nextNote    *gui.A11y // the /a11y annotation of the line being shown (showWorldLineKind takes it)
 	e           *Engine
-	world       gtfparser.WorldInfo
+	world       tfe.WorldInfo
 	worldID     string // the saved world (config) it was opened from, "" for a quick connect
-	opts        gtfparser.ConnectOptions
-	state       gtfparser.SockState
+	opts        tfe.ConnectOptions
+	state       tfe.SockState
 	conn        *gnet.Conn
 	pump        *wsess.Pump
 	w           *wsess.Writer
@@ -90,7 +90,7 @@ type session struct {
 	heard, sent bool
 	// own is the world as defined; world.Host, Port and SSL become those of what is connected to, whose kind
 	// this is ("" = by world.SSL); toldKind once the player was told it (route.go)
-	own      gtfparser.WorldInfo
+	own      tfe.WorldInfo
 	kind     string
 	toldKind bool
 	// detect: the kind is to be found out. tlsTried, wsTried: what the port was already asked; switched: the
@@ -103,8 +103,8 @@ type session struct {
 }
 
 func (s *session) id() string { return s.world.Name }
-func (s *session) open() bool { return s.state == gtfparser.SockConnected }
-func (s *session) dead() bool { return s.state >= gtfparser.SockZombie }
+func (s *session) open() bool { return s.state == tfe.SockConnected }
+func (s *session) dead() bool { return s.state >= tfe.SockZombie }
 func (s *session) port() int  { p, _ := strconv.Atoi(s.world.Port); return p }
 func (s *session) uiState() string {
 	switch {
@@ -211,7 +211,7 @@ const sendQueueCap = 4096
 
 // connect starts a connection to w (tf's opensock); progress arrives on the loop. A dead session
 // of the same world is reused with its screen.
-func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
+func (e *Engine) connect(w tfe.WorldInfo, o tfe.ConnectOptions) error {
 	w.Charset = encodingSetting(w.Charset)
 	old := e.sessions[w.Name]
 	if old != nil && !old.dead() {
@@ -220,7 +220,7 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 	e.gm.Drop(w.Name)
 	e.diagSecret(w.Password) // the diagnostics log never writes it
 	now := e.o.Now()
-	s := &session{e: e, world: w, own: w, opts: o, state: gtfparser.SockResolving, started: now, lastRecv: now, lastSend: now,
+	s := &session{e: e, world: w, own: w, opts: o, state: tfe.SockResolving, started: now, lastRecv: now, lastSend: now,
 		cols: e.caps.Cols, rows: e.caps.Rows}
 	if old != nil {
 		s.out, s.worldID = old.out, old.worldID
@@ -274,22 +274,22 @@ func (e *Engine) connect(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) erro
 }
 
 // dial opens the connection of a session connect made. On the loop.
-func (e *Engine) dial(s *session, w gtfparser.WorldInfo) {
+func (e *Engine) dial(s *session, w tfe.WorldInfo) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
 	tr := &DialTrace{
 		Try: func(addr string) {
 			e.post(func() {
 				if !s.dead() {
-					s.state, s.addr = gtfparser.SockConnecting, addr
-					e.fireWorld(s, gtfparser.HookEvent{Name: "PENDING", Args: []string{w.Name, addr}, World: w.Name})
+					s.state, s.addr = tfe.SockConnecting, addr
+					e.fireWorld(s, tfe.HookEvent{Name: "PENDING", Args: []string{w.Name, addr}, World: w.Name})
 				}
 			})
 		},
 		Failed: func(addr, why string) {
 			e.post(func() {
 				if !s.dead() {
-					e.fireWorld(s, gtfparser.HookEvent{Name: "ICONFAIL", Args: []string{w.Name, addr + ":", why}, World: w.Name})
+					e.fireWorld(s, tfe.HookEvent{Name: "ICONFAIL", Args: []string{w.Name, addr + ":", why}, World: w.Name})
 				}
 			})
 		},
@@ -419,7 +419,7 @@ func (e *Engine) relayKind(s *session, kind string, asked bool) {
 // envMaker makes the telnet environment of each attempt to connect s to w: the world's encoding setting (auto,
 // or the player's override) until the game negotiates a charset or its bytes show one, then a charset chosen
 // for this connection on top of it.
-func (e *Engine) envMaker(s *session, w gtfparser.WorldInfo) func() *telnet.Env {
+func (e *Engine) envMaker(s *session, w tfe.WorldInfo) func() *telnet.Env {
 	chosen := s.charset
 	return func() *telnet.Env {
 		env := e.connEnv()
@@ -460,18 +460,18 @@ func (e *Engine) connected(s *session, conn *gnet.Conn, err error) {
 	e.devtoolsConnected(s)
 	e.diagConnected(s)
 	s.w = wsess.NewWriter(sendQueueCap, nil)
-	s.state = gtfparser.SockConnected
+	s.state = tfe.SockConnected
 	s.started = e.o.Now()
 	s.resize()
 	e.publish(s)
 	if !s.kindPending {
 		e.rememberConn(s, s.detect && s.kind == KindTLS)
 	}
-	e.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
+	e.fireWorld(s, tfe.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 	e.packagesConnect(w.Name)
 	e.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
 	e.worldEvent("world.connected", w.Name)
-	e.fireWorld(s, gtfparser.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
+	e.fireWorld(s, tfe.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
 	if len(s.nextKinds()) == 0 {
 		e.sayKind(s)
 	}
@@ -512,12 +512,12 @@ func (e *Engine) connectFailed(s *session, err error) {
 		de = &DialError{Addr: s.world.Host + " " + s.world.Port, Why: err.Error()}
 	}
 	if de.Lookup {
-		e.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", World: name,
+		e.fireWorld(s, tfe.HookEvent{Name: "CONFAIL", World: name,
 			Args:    []string{name, s.world.Host, s.world.Port + ":", de.Why},
 			Message: "% Unable to connect to " + name + ": " + s.world.Host + " " + s.world.Port + ": " + de.Why, HasMsg: true})
 		return
 	}
-	e.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
+	e.fireWorld(s, tfe.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
 	if de.Cert != nil {
 		e.tlsRefused(s, de.Cert)
 	}
@@ -527,7 +527,7 @@ func (e *Engine) connectFailed(s *session, err error) {
 }
 
 // fireWorld fires a hook on behalf of s's world.
-func (e *Engine) fireWorld(s *session, ev gtfparser.HookEvent) *gtfparser.HookResult {
+func (e *Engine) fireWorld(s *session, ev tfe.HookEvent) *tfe.HookResult {
 	if e.dt.Active() {
 		args := make([]any, len(ev.Args))
 		for i, a := range ev.Args {
@@ -535,7 +535,7 @@ func (e *Engine) fireWorld(s *session, ev gtfparser.HookEvent) *gtfparser.HookRe
 		}
 		e.dt.Event(s.id(), ev.Name, "tf", args...)
 	}
-	var r *gtfparser.HookResult
+	var r *tfe.HookResult
 	e.withWorld(s, func() { r = e.in.FireHookEvent(ev) })
 	return r
 }
@@ -586,7 +586,7 @@ func (e *Engine) onNet(s *session, ev gnet.Event) {
 	case gnet.Message:
 		e.onMessage(s, x)
 	case gnet.Closed:
-		if s.dead() || s.conn == nil || s.state != gtfparser.SockConnected {
+		if s.dead() || s.conn == nil || s.state != tfe.SockConnected {
 			return // not connected: a close held back while the port is asked for TLS
 		}
 		detail := ""
@@ -616,7 +616,7 @@ func (e *Engine) lost(s *session, reason, detail string) {
 	e.dt.Session(s.id()).Note("connection closed")
 	e.devtoolsEvent(s.id(), "session.disconnected", "engine", s.id(), s.endDetail)
 	e.speechClosed(s.id())
-	e.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.id()}, World: s.id()})
+	e.fireWorld(s, tfe.HookEvent{Name: "DISCONNECT", Args: []string{s.id()}, World: s.id()})
 	e.luaEvent(s.id(), "disconnect", map[string]any{"world": s.id()})
 }
 
@@ -821,13 +821,13 @@ func (s *session) isQuiet(ln string) bool {
 	return true
 }
 
-func (e *Engine) showWorldLine(s *session, spans []gui.Span, plain string, res *gtfparser.LineResult) {
+func (e *Engine) showWorldLine(s *session, spans []gui.Span, plain string, res *tfe.LineResult) {
 	e.showWorldLineKind(s, gui.KindGame, spans, plain, res)
 }
 
 // showWorldLineKind is tf's world_output for a line of the given kind (TF's own messages about a
 // world, such as "% Connected", go there as system lines).
-func (e *Engine) showWorldLineKind(s *session, kind string, spans []gui.Span, plain string, res *gtfparser.LineResult) {
+func (e *Engine) showWorldLineKind(s *session, kind string, spans []gui.Span, plain string, res *tfe.LineResult) {
 	attrs, noActive := "", false
 	if res != nil {
 		if res.NoHistory {
@@ -947,7 +947,7 @@ func (e *Engine) zombie(s *session) {
 	if s.dead() {
 		return
 	}
-	s.state = gtfparser.SockZombie
+	s.state = tfe.SockZombie
 	s.ended = e.o.Now()
 	if s.endReason == "" {
 		s.endReason = "closed"
@@ -1074,7 +1074,7 @@ func (e *Engine) Send(world, text string) bool {
 }
 
 // ConnectWorld implements tf.Sessions.
-func (e *Engine) ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
+func (e *Engine) ConnectWorld(w tfe.WorldInfo, o tfe.ConnectOptions) error {
 	return e.connect(w, o)
 }
 
@@ -1134,9 +1134,9 @@ func (e *Engine) attSocketFacts() []tf.SocketFacts {
 		if name == "" {
 			name = aw.key
 		}
-		st := gtfparser.SockConnected
+		st := tfe.SockConnected
 		if !aw.open {
-			st = gtfparser.SockDead
+			st = tfe.SockDead
 		}
 		out = append(out, tf.SocketFacts{
 			World: name + "@" + aw.relay, Host: aw.info.Host, Port: strconv.Itoa(aw.info.Port),

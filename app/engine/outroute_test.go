@@ -8,10 +8,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // asyncEcho registers /asyncecho <word>: it echoes "now <word>" at once and "later <word>" when
@@ -21,7 +21,7 @@ func asyncEcho(t *testing.T, e *Engine) (release func()) {
 	ch := make(chan struct{})
 	var once sync.Once
 	_ = e.Do(func() {
-		e.in.RegisterCommand("asyncecho", func(_ *gtfparser.Interp, args string) gtfparser.Value {
+		e.in.RegisterCommand("asyncecho", func(_ *tfe.Interp, args string) tfe.Value {
 			w := strings.TrimSpace(args)
 			e.echo("now " + w)
 			bootHost{e}.Background(func(ctx context.Context) {
@@ -30,7 +30,7 @@ func asyncEcho(t *testing.T, e *Engine) (release func()) {
 				case <-ctx.Done():
 				}
 			}, func() { e.echo("later " + w) })
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		})
 	})
 	return func() { once.Do(func() { close(ch) }) }

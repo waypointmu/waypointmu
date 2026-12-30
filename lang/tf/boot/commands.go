@@ -10,16 +10,16 @@ import (
 	"os"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func (b *Boot) register() {
 	cmd := func(name string, f func(args string)) {
-		b.in.RegisterCommand(name, func(_ *gtfparser.Interp, args string) gtfparser.Value {
+		b.in.RegisterCommand(name, func(_ *tfe.Interp, args string) tfe.Value {
 			f(strings.TrimSpace(args))
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		})
 	}
 	cmd("lib", b.cmdLib)
@@ -29,13 +29,13 @@ func (b *Boot) register() {
 	cmd("ext", b.cmdExt)
 
 	str := func(name string, f func(a []string) string) {
-		b.in.RegisterFunction(name, func(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+		b.in.RegisterFunction(name, func(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 			args := make([]string, len(a))
 			for i, v := range a {
 				args[i] = v.String()
 			}
 			b.refresh()
-			return gtfparser.Str(f(args)), nil
+			return tfe.Str(f(args)), nil
 		})
 	}
 	arg := func(a []string) string {
@@ -60,11 +60,11 @@ func (b *Boot) register() {
 	str("lib_version", func(a []string) string { return b.installed(arg(a)) })
 	str("lib_decision", func(a []string) string { return b.decision(arg(a)) })
 	str("lib_autoupdate", func(a []string) string { return b.autoUpdate(arg(a)) })
-	b.in.RegisterFunction("lib_check_due", func(_ *gtfparser.Interp, _ []gtfparser.Value) (gtfparser.Value, error) {
+	b.in.RegisterFunction("lib_check_due", func(_ *tfe.Interp, _ []tfe.Value) (tfe.Value, error) {
 		if b.checkDue() {
-			return gtfparser.Int(1), nil
+			return tfe.Int(1), nil
 		}
-		return gtfparser.Int(0), nil
+		return tfe.Int(0), nil
 	})
 }
 
@@ -238,7 +238,7 @@ func (b *Boot) list() {
 		}
 		b.h.Echo(fmt.Sprintf("%% %-11s %-9s %-9s %-9s %-10s %s", n.ID, n.Range, ver, b.decision(n.ID), up, where))
 	}
-	b.h.Echo("% Start mode: " + b.mode.String() + ". Decisions are kept in " + b.led.Path() + ".")
+	b.h.Echo("% Start mode: " + b.mode.String() + ". Decisions are kept in " + b.name(b.led.Path()) + ".")
 }
 
 // ---- /wpask ----
@@ -289,6 +289,8 @@ func (b *Boot) cmdState(args string) {
 			b.h.Echo(fmt.Sprintf("%% %s = %s  [%s]%s", v.Name, v.Value, v.Section, note))
 		}
 		b.h.Echo("% " + b.led.Path())
+	case "load": // cairn-gtf asks for the saved state as %wpstate_* (spec 50)
+		b.loadVars()
 	case "get":
 		if len(words) != 1 {
 			b.h.Echo("% Usage: /wpstate get [-s] <path>")
@@ -431,4 +433,12 @@ func setPath(m map[string]any, path []string, v any) {
 		m = next
 	}
 	m[path[len(path)-1]] = v
+}
+
+// name is how messages name a file, where the host has names of its own for them.
+func (b *Boot) name(path string) string {
+	if h, ok := b.h.(interface{ Name(path string) string }); ok {
+		return h.Name(path)
+	}
+	return path
 }

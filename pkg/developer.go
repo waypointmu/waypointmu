@@ -18,7 +18,7 @@ import (
 const DeveloperEnv = "WPMU_DEVELOPER"
 
 // overrides are the environment variables that name a folder to load a library from.
-var overrides = []string{"TFLIBDIR", "WPMU_HELP", "WPMU_LIBDIR", "WPMU_MUDLET_LUA", "WPMU_SCRIPTLIBS"}
+var overrides = []string{"GTFLIB", "WPMU_HELP", "WPMU_LIBDIR", "WPMU_MUDLET_LUA", "WPMU_SCRIPTLIBS"}
 
 // Developer reports whether developer mode is on for the data folder: /package developer on,
 // or $WPMU_DEVELOPER=1.

@@ -16,7 +16,6 @@ import (
 // world "w1" (session "game").
 func newPrefsEngine(t *testing.T) (*Engine, *recorder, string) {
 	t.Helper()
-	t.Setenv("TFLIBDIR", "")
 	data := t.TempDir()
 	r := &recorder{}
 	e, err := New(Options{Emit: r, Version: "test", Home: t.TempDir(), DataDir: data, NoRC: true, HTTP: offlineHTTP()})

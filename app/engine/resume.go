@@ -12,10 +12,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // oldStream is a session's account of replayed data.
@@ -142,7 +142,7 @@ func (e *Engine) oldScriptLine(world string, spans []gui.Span, tfGag bool) lineR
 
 // showOldLine shows a replayed game line: kept in history and logs like any other, marked so that
 // the window tells nobody of it, and with none of the activity hooks.
-func (e *Engine) showOldLine(s *session, spans []gui.Span, plain string, res *gtfparser.LineResult) {
+func (e *Engine) showOldLine(s *session, spans []gui.Span, plain string, res *tfe.LineResult) {
 	attrs := ""
 	if res.NoHistory {
 		attrs += "G"

@@ -9,14 +9,14 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // identity is what /version and %version report: the WaypointMU Client's own version (what the build
 // scripts or the release gave the client in Options.Version), the build's branch and commit, and the
 // engine under it. When the client gave no version, the library falls back to its own.
-func (e *Engine) identity() gtfparser.Identity {
-	return gtfparser.Identity{
+func (e *Engine) identity() tfe.Identity {
+	return tfe.Identity{
 		Name:    "WaypointMU",
 		Version: e.o.Version,
 		Variant: cmp.Or(e.o.Variant, "desktop"),

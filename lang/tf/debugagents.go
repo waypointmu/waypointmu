@@ -3,8 +3,8 @@
 package tf
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // DebugAgents keeps the TF agent (docs/design/24-execution-contexts.md, section 3.6) in step with
@@ -14,12 +14,12 @@ import (
 // imports another; the client, above the bindings, syncs all three.
 type DebugAgents struct {
 	srv *debug.Server
-	in  *gtfparser.Interp
+	in  *tfe.Interp
 	ag  *DebugAgent
 }
 
 // Sync makes the agent match in under srv. A nil srv does nothing; a nil in drops the agent.
-func (a *DebugAgents) Sync(srv *debug.Server, in *gtfparser.Interp) {
+func (a *DebugAgents) Sync(srv *debug.Server, in *tfe.Interp) {
 	if srv == nil {
 		return
 	}

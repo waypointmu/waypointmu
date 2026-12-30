@@ -27,7 +27,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/waypointmu/front/gui"
 )
@@ -212,7 +212,7 @@ type A11yRule struct {
 	Priority int    `json:"priority"` // -p
 }
 
-func (e *Engine) a11yRule(m *gtfparser.Macro) A11yRule {
+func (e *Engine) a11yRule(m *tfe.Macro) A11yRule {
 	r := A11yRule{Name: m.Name, Body: m.Body, World: m.World, Enabled: strings.TrimSpace(m.Cond) != "0", Priority: m.Priority, Hook: m.IsHook}
 	if m.Trig != nil {
 		r.Pattern, r.Style = m.Trig.Str, m.Trig.Style
@@ -303,7 +303,7 @@ func (e *Engine) a11ySave() {
 		e.echo("% a11y: " + err.Error())
 		return
 	}
-	e.echo(fmt.Sprintf("%% a11y: %d rules kept in %s", n, e.a11yFile()))
+	e.echo(fmt.Sprintf("%% a11y: %d rules kept in %s", n, e.named(e.a11yFile())))
 }
 
 // a11yLoad reads the rules back (at start-up quietly).
@@ -314,5 +314,5 @@ func (e *Engine) a11yLoad(say bool) {
 		}
 		return
 	}
-	e.in.Exec("/load -q " + e.a11yFile())
+	e.in.Exec("/load -q " + e.named(e.a11yFile()))
 }

@@ -29,7 +29,10 @@ var opensFiles = func() map[string]string {
 		"a package's own storage, named by its id":                                                       {"lang/js/stores.go:Open", "lang/js/stores.go:Remove", "lang/js/stores.go:RenameWorld"},
 		"an installed package's files, from its record":                                                  {"lang/js/target.go:LoadWPK", "lang/js/target.go:ReadPackageWithLibraries"},
 		"Mudlet's library and layout files, at the engine's own paths":                                   {"lang/lua/mudlet/layer.go:CheckDir", "lang/lua/mudlet/layout.go:loadLayout", "lang/lua/mudlet/layout.go:saveLayout", "lang/lua/mudlet/modules.go:runLibrary"},
-		"startup: engine paths and the player's start mode, never a script's name":                       {"lang/tf/boot/commands.go:migrate", "lang/tf/boot/mode.go:Entry", "lang/tf/boot/mode.go:readable"},
+		"startup: engine paths and the player's start mode, never a script's name":                       {"lang/tf/boot/commands.go:migrate", "lang/tf/boot/mode.go:Entry", "lang/tf/boot/mode.go:EntryFile", "lang/tf/boot/mode.go:readable"},
+		"writes the library the program carries into the engine's data folder":                           {"tfe/gtflib/gtflib.go:Install", "tfe/gtflib/gtflib.go:write"},
+		"only where no view was given (New without WithFS): the disk is the view":                        {"tfe/interp.go:LoadProgramFile", "tfe/interp.go:readFile"},
+		"/sh and /quote !: the interpreter's lanes and the application's Policy are asked first":         {"tfe/seams.go:Shell"},
 		"only looks; the file is then loaded through the interpreter's view":                             {"lang/tf/pkgrun.go:LoadTF", "lang/tf/worlds.go:SaveFile"},
 		"a picture of the world's own Mudlet folder or a linked package, checked with symlinks resolved": {"app/engine/mudlet.go:MudletFile", "app/engine/mudlet.go:inLinkedPackage"},
 		"panel layouts in the engine's folder, under cleaned names":                                      {"app/engine/panels.go:LoadLayout", "app/engine/panels.go:SaveLayout"},
@@ -61,7 +64,7 @@ func set(n ...string) map[string]bool {
 func TestScriptRuntimesOpenNoFiles(t *testing.T) {
 	root := filepath.Join("..", "..")
 	var files []string
-	for _, dir := range []string{"lang", "abi"} {
+	for _, dir := range []string{"lang", "abi", "tfe"} {
 		_ = filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
 			if err == nil && d.IsDir() && d.Name() == "testdata" {
 				return filepath.SkipDir

@@ -332,7 +332,7 @@ func (e *Engine) jsPackageTarget(world string) mpkg.Target {
 type engineTF struct{ e *Engine }
 
 func (t engineTF) LoadTF(owner, file string) error {
-	return tf.PackageRunner(t.e.in).LoadTF(owner, file)
+	return tf.PackageRunner(t.e.in).LoadTF(owner, t.e.named(file))
 }
 func (t engineTF) UnloadTF(owner string) { tf.PackageRunner(t.e.in).UnloadTF(owner) }
 

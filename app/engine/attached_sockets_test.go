@@ -5,8 +5,8 @@ package engine
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A world a relay holds is a socket: listed after the direct ones as "<world>@<relay>", with its
@@ -25,11 +25,11 @@ func TestSocketFactsListsRelayHeldWorlds(t *testing.T) {
 			got = append(got, f.World+"|"+f.Host+"|"+f.Port+"|"+f.Relay)
 			switch f.World {
 			case "trek@home":
-				if f.State != gtfparser.SockConnected || !f.SSL || f.Unseen != 3 {
+				if f.State != tfe.SockConnected || !f.SSL || f.Unseen != 3 {
 					t.Errorf("trek facts %+v", f)
 				}
 			case "old@home":
-				if f.State != gtfparser.SockDead {
+				if f.State != tfe.SockDead {
 					t.Errorf("old facts %+v", f)
 				}
 			}

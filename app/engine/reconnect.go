@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 var _ js.ReconnectHost = jsSessions{}
@@ -77,7 +77,7 @@ func (e *Engine) reconnectAs(world, template, user, password string, done func(e
 		return ns != nil && !ns.lastRecv.IsZero() && e.o.Now().Sub(ns.lastRecv) >= reconnectQuiet
 	}
 	connect := func() {
-		if err := e.host.ConnectWith(world, gtfparser.ConnectOptions{Foreground: true, NoLogin: true}); err != nil {
+		if err := e.host.ConnectWith(world, tfe.ConnectOptions{Foreground: true, NoLogin: true}); err != nil {
 			finish(errors.New("could not connect again: " + err.Error()))
 			return
 		}

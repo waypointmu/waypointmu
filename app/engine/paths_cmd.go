@@ -32,7 +32,7 @@ func (e *Engine) cmdOverride(args string) {
 	args = strings.TrimSpace(args)
 	if args == "" || args == "-l" {
 		if len(e.libShadows) == 0 {
-			e.echo("% No overrides. /override tf-lib/<file> starts one (a copy of the installed file you then edit).")
+			e.echo("% No overrides. /override cairn-gtf/<file> starts one (a copy of the installed file you then edit).")
 		}
 		for _, s := range e.libShadows {
 			what := "replaces"
@@ -49,7 +49,7 @@ func (e *Engine) cmdOverride(args string) {
 	}
 	id, rel, ok := strings.Cut(args, "/")
 	if !ok || id == "" || rel == "" {
-		e.echo("% Usage: /override <library>/<file>   (for example /override tf-lib/bind.tf)")
+		e.echo("% Usage: /override <library>/<file>   (for example /override cairn-gtf/cairn-kbbind.tf)")
 		return
 	}
 	l := e.libStore()

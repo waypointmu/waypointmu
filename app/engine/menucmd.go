@@ -21,7 +21,7 @@ package engine
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
@@ -33,11 +33,11 @@ const menuUsage = "% Usage: /wpmu_menu add [-s<shortcut>] <Menu/Item> = <command
 const userMenuOwner = ui.Owner("user")
 
 func (e *Engine) installMenuCommand() {
-	e.in.RegisterCommand("wpmu_menu", func(_ *gtfparser.Interp, args string) gtfparser.Value {
+	e.in.RegisterCommand("wpmu_menu", func(_ *tfe.Interp, args string) tfe.Value {
 		if e.wpmuMenu(strings.TrimSpace(args)) {
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	})
 }
 

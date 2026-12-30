@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A set through the bus, and a change made by TinyFugue's own /wrap, both reach a subscriber.
@@ -144,7 +144,7 @@ func TestWorldItemsUseTheResolvedKey(t *testing.T) {
 	_ = e.Do(func() {
 		e.att.worlds = map[string]*attWorld{key: {key: key, window: "@sq/7", open: true}}
 		e.att.byWin = map[string]string{"@sq/7": key}
-		e.in.DefineWorld(gtfparser.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"})
+		e.in.DefineWorld(tfe.WorldInfo{Name: "trek", Host: "trek.example", Port: "4201"})
 	})
 	var c collect
 	defer e.Unsubscribe(e.Watch("world.*", c.add))

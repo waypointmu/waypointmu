@@ -2,7 +2,7 @@
 
 # wpmu API reference (generated)
 
-API version: 62. 337 entries.
+API version: 64. 338 entries.
 
 Kinds: `sync` returns its result directly, `async` returns a Promise (JavaScript) or yields (other languages), `stub` exists but throws `wpmu.<name> is not implemented yet`.
 
@@ -74,6 +74,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `wpmu.hints.clear` | `id` | none | same name | Removes a hint by id. |
 | sync | `wpmu.hints.on` |  | none | same name | Listens to hint events (activation, dismissal). |
 | sync | `wpmu.hints.show` | `hint` | none | same name | Shows a hint to the player (needs a window manager). |
+| sync | `wpmu.history.on` | `fn, opts` | none (lines with opts.lines) | same name | Calls fn once with everything a relay sent again or kept while this world's game was not being watched: draw it in one go and keep what you need. Those messages raise no gmcp or line events; the present state (vitals, room) still arrives through gmcp.on. Returns a handle for events.off. |
 | sync | `html.parse` | `text` | none | same name | Reads an HTML fragment into a tree, as a browser reads it. |
 | async | `wpmu.http.download` | `url, path` | net:<host> | same name | Downloads a 2xx answer (http or https, 64 MiB at most) into a file of the package's own folder; answers {status, url, size}. A non-2xx answer or a failed request writes nothing. |
 | async | `wpmu.http.request` | `url, opts` | net:<host> (asked once per host) | same name | Sends an HTTP request through the client's gate and answers {status, reason, url, ok, headers, cookies, text}; any status is an answer (a 404 is not an error). opts: {method, headers, body, bodyBase64, maxSize}. Lua may pass a callback as the last argument or wait for the answer (it also holds `body`, the old name of `text`). |
@@ -654,6 +655,11 @@ hex.encode("hi")
 ### `wpmu.hints.show`
 
 - `hint`: The hint to show: text and where to show it.
+
+### `wpmu.history.on`
+
+- `fn`: Called with the batch: {world, gap, truncated, lines: [{text}], gmcp: [{package, data}]}, oldest first.
+- `opts` (optional): {lines = true} to be given the text lines (needs the lines permission); {gmcp = {"Comm.Channel"}} for those packages only (default: all).
 
 ### `html.parse`
 

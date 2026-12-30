@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // fake records the primitive calls the host makes.
@@ -23,7 +23,7 @@ type fake struct {
 
 func (f *fake) rec(s string) { f.calls = append(f.calls, s) }
 
-func (f *fake) PrintAttr(t Target, s gtfparser.AttrString) bool {
+func (f *fake) PrintAttr(t Target, s tfe.AttrString) bool {
 	f.rec("print " + t.World + fgMark(t) + ": " + s.Text)
 	return false
 }
@@ -36,20 +36,20 @@ func fgMark(t Target) string {
 func (f *fake) PrintText(t Target, attrs, text string) {
 	f.rec("text " + t.World + fgMark(t) + ": " + text)
 }
-func (f *fake) WorldOutput(w string, s gtfparser.AttrString) { f.rec("world " + w + ": " + s.Text) }
-func (f *fake) DisplayGameLine(w, l string)                  { f.rec("game " + w + ": " + l) }
-func (f *fake) Alert(t string)                               { f.rec("alert " + t) }
-func (f *fake) MarkAlert(w string)                           { f.rec("markalert " + w) }
-func (f *fake) CaptureFailed()                               { f.rec("capturefailed") }
-func (f *fake) ScheduleRender()                              { f.rec("render") }
-func (f *fake) Help(t string)                                { f.rec("help " + t) }
-func (f *fake) HasSession(w string) bool                     { _, ok := f.sessions[w]; return ok }
-func (f *fake) SessionOpen(w string) bool                    { return f.sessions[w] }
-func (f *fake) IsForeground(w string) bool                   { return f.HasSession(w) && w == f.fg }
-func (f *fake) ForegroundWorld() string                      { return f.fg }
-func (f *fake) XWorld() string                               { return "" }
-func (f *fake) Send(w, t string) bool                        { f.rec("send " + w + ": " + t); return true }
-func (f *fake) ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
+func (f *fake) WorldOutput(w string, s tfe.AttrString) { f.rec("world " + w + ": " + s.Text) }
+func (f *fake) DisplayGameLine(w, l string)            { f.rec("game " + w + ": " + l) }
+func (f *fake) Alert(t string)                         { f.rec("alert " + t) }
+func (f *fake) MarkAlert(w string)                     { f.rec("markalert " + w) }
+func (f *fake) CaptureFailed()                         { f.rec("capturefailed") }
+func (f *fake) ScheduleRender()                        { f.rec("render") }
+func (f *fake) Help(t string)                          { f.rec("help " + t) }
+func (f *fake) HasSession(w string) bool               { _, ok := f.sessions[w]; return ok }
+func (f *fake) SessionOpen(w string) bool              { return f.sessions[w] }
+func (f *fake) IsForeground(w string) bool             { return f.HasSession(w) && w == f.fg }
+func (f *fake) ForegroundWorld() string                { return f.fg }
+func (f *fake) XWorld() string                         { return "" }
+func (f *fake) Send(w, t string) bool                  { f.rec("send " + w + ": " + t); return true }
+func (f *fake) ConnectWorld(w tfe.WorldInfo, o tfe.ConnectOptions) error {
 	f.rec("connect " + w.Name + " " + w.Host + " " + w.Port + map[bool]string{true: " ssl"}[o.SSL])
 	if f.sessions == nil {
 		f.sessions = map[string]bool{}
@@ -66,7 +66,7 @@ func (f *fake) SetPrompt(w, t string)          {}
 func (f *fake) RequestEcho(w string, on bool) {
 	f.rec("echo " + w + " " + map[bool]string{true: "on", false: "off"}[on])
 }
-func (f *fake) WorldEvent(e gtfparser.Event) {
+func (f *fake) WorldEvent(e tfe.Event) {
 	f.rec("worldevent " + e.Kind)
 	if e.Kind == "renameworld" { // a client moves its session to the new name
 		if open, ok := f.sessions[e.Args[0]]; ok {
@@ -92,20 +92,20 @@ func (f *fake) DoKey(op string)      { f.rec("dokey " + op) }
 func newHost(t *testing.T, f *fake) *Host {
 	t.Helper()
 	h := NewHost(f)
-	h.Attach(gtfparser.New(h, gtfparser.WithoutEnvironment()))
+	h.Attach(tfe.New(h))
 	f.calls = nil
 	return h
 }
 
 func TestSocketsFollowTF(t *testing.T) {
 	f := &fake{facts: []SocketFacts{
-		{World: "a", Host: "h", Port: "1", Addr: "10.0.0.1 4201", State: gtfparser.SockConnected, Held: 2, Unseen: 3, LastRecv: time.Unix(5, 0)},
-		{World: "b", Host: "h2", Port: "2", Addr: "10.0.0.2 23", State: gtfparser.SockZombie, NoLogin: true, Foreground: true, Unseen: 1},
+		{World: "a", Host: "h", Port: "1", Addr: "10.0.0.1 4201", State: tfe.SockConnected, Held: 2, Unseen: 3, LastRecv: time.Unix(5, 0)},
+		{World: "b", Host: "h2", Port: "2", Addr: "10.0.0.2 23", State: tfe.SockZombie, NoLogin: true, Foreground: true, Unseen: 1},
 	}}
 	got := newHost(t, f).Sockets()
-	want := []gtfparser.SocketInfo{
-		{World: "a", Host: "h", Port: "1", Addr: "10.0.0.1", State: gtfparser.SockConnected, Login: true, NewLines: 5, Active: true, LastRecv: time.Unix(5, 0)},
-		{World: "b", Host: "(null)", Port: "(null)", Addr: "10.0.0.2", State: gtfparser.SockZombie, NewLines: 1},
+	want := []tfe.SocketInfo{
+		{World: "a", Host: "h", Port: "1", Addr: "10.0.0.1", State: tfe.SockConnected, Login: true, NewLines: 5, Active: true, LastRecv: time.Unix(5, 0)},
+		{World: "b", Host: "(null)", Port: "(null)", Addr: "10.0.0.2", State: tfe.SockZombie, NewLines: 1},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Sockets:\n got %+v\nwant %+v", got, want)
@@ -131,13 +131,13 @@ func TestDisconnect(t *testing.T) {
 func TestHookMessageRouting(t *testing.T) {
 	f := &fake{sessions: map[string]bool{"bg": true, "fg": true}, fg: "fg"}
 	h := newHost(t, f)
-	msg := gtfparser.AttrString{Text: "% x"}
-	h.HookMessage(gtfparser.HookMessage{Event: "CONFAIL", Class: gtfparser.HookWorld, World: "bg", Text: msg, XSock: true})
-	h.HookMessage(gtfparser.HookMessage{Event: "ACTIVITY", Class: gtfparser.HookWorld, World: "fg", Text: msg})
-	h.HookMessage(gtfparser.HookMessage{Event: "CONNECT", Class: gtfparser.HookWorld, World: "gone", Text: msg})
-	gagged := gtfparser.AttrString{Text: "% gagged", Attr: gtfparser.AttrGag} // /def -ag -hCONFLICT
-	h.HookMessage(gtfparser.HookMessage{Event: "CONFLICT", Text: gagged})
-	h.HookMessage(gtfparser.HookMessage{Event: "CONFAIL", Class: gtfparser.HookWorld, World: "bg", Text: gagged, XSock: true})
+	msg := tfe.AttrString{Text: "% x"}
+	h.HookMessage(tfe.HookMessage{Event: "CONFAIL", Class: tfe.HookWorld, World: "bg", Text: msg, XSock: true})
+	h.HookMessage(tfe.HookMessage{Event: "ACTIVITY", Class: tfe.HookWorld, World: "fg", Text: msg})
+	h.HookMessage(tfe.HookMessage{Event: "CONNECT", Class: tfe.HookWorld, World: "gone", Text: msg})
+	gagged := tfe.AttrString{Text: "% gagged", Attr: tfe.AttrGag} // /def -ag -hCONFLICT
+	h.HookMessage(tfe.HookMessage{Event: "CONFLICT", Text: gagged})
+	h.HookMessage(tfe.HookMessage{Event: "CONFAIL", Class: tfe.HookWorld, World: "bg", Text: gagged, XSock: true})
 	want := strings.Join([]string{
 		"capturefailed", "world bg: % x", "render", "print (fg): % x", "render", "markalert bg", // not foreground, no visual: also echoed
 		"world fg: % x", "render", // the foreground world: output only
@@ -152,11 +152,11 @@ func TestHookMessageRouting(t *testing.T) {
 func TestNotify(t *testing.T) {
 	f := &fake{}
 	h := newHost(t, f)
-	h.Notify(gtfparser.Event{Kind: "beep", Args: []string{"3"}})
-	h.Notify(gtfparser.Event{Kind: "localecho", Args: []string{"w", "on"}})
-	h.Notify(gtfparser.Event{Kind: "suspend"})
-	h.Notify(gtfparser.Event{Kind: "dokey", Args: []string{"CLEAR"}})
-	h.Notify(gtfparser.Event{Kind: "world"})
+	h.Notify(tfe.Event{Kind: "beep", Args: []string{"3"}})
+	h.Notify(tfe.Event{Kind: "localecho", Args: []string{"w", "on"}})
+	h.Notify(tfe.Event{Kind: "suspend"})
+	h.Notify(tfe.Event{Kind: "dokey", Args: []string{"CLEAR"}})
+	h.Notify(tfe.Event{Kind: "world"})
 	want := "beep|beep|beep|render|echo w on|render|suspend|text : % /suspend: not supported by this terminal|dokey CLEAR|render|worldevent world"
 	if got := strings.Join(f.calls, "|"); got != want {
 		t.Fatalf("calls:\n got %s\nwant %s", got, want)
@@ -172,8 +172,8 @@ func TestKeyCode(t *testing.T) {
 // A relay-held row is listed (with the relay in its name) and /fg and /dc on it are refused politely.
 func TestRelayHeldSockets(t *testing.T) {
 	f := &fake{facts: []SocketFacts{
-		{World: "a", Host: "h", Port: "1", State: gtfparser.SockConnected},
-		{World: "trek@home", Host: "trek.example", Port: "4201", State: gtfparser.SockConnected, Relay: "home"},
+		{World: "a", Host: "h", Port: "1", State: tfe.SockConnected},
+		{World: "trek@home", Host: "trek.example", Port: "4201", State: tfe.SockConnected, Relay: "home"},
 	}}
 	h := newHost(t, f)
 	got := h.Sockets()

@@ -148,8 +148,7 @@ func newEngine(t *testing.T) (*Engine, *recorder) {
 	t.Helper()
 	r := &recorder{}
 	home := t.TempDir()
-	lib := os.Getenv("TFLIBDIR") // a real tf-lib makes the test closer to a player's run; optional
-	e, err := New(Options{Emit: r, Version: "test", Home: home, NoRC: true, TFLib: lib, HTTP: offlineHTTP()})
+	e, err := New(Options{Emit: r, Version: "test", Home: home, NoRC: true, HTTP: offlineHTTP()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,34 +250,39 @@ func TestConsole(t *testing.T) {
 	}
 }
 
-// Without tf-lib the client says how to get it; FindTFLib honours TFLIBDIR.
+// The engine's library loads with nothing installed and nothing to download; a developer's cairn-gtf
+// is found in $WPMU_SCRIPTLIBS.
 func TestLibraries(t *testing.T) {
-	t.Setenv("TFLIBDIR", "")
 	t.Setenv("WPMU_SCRIPTLIBS", "")
 	home := t.TempDir()
-	if d := FindTFLib(home); d != "" {
+	if d, ok := findLib(home, "cairn-gtf"); ok {
 		t.Fatalf("found %q in an empty home", d)
 	}
 	dev := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dev, "tf-lib", "files"), 0o755); err != nil {
+	files := filepath.Join(dev, "cairn-gtf", "files")
+	if err := os.MkdirAll(files, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dev, "tf-lib", "files", "stdlib.tf"), []byte(";\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(files, "cairn-gtf.tf"), []byte(";\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("WPMU_SCRIPTLIBS", dev)
-	if d := FindTFLib(home); d != filepath.Join(dev, "tf-lib", "files") {
+	if d, _ := findLib(home, "cairn-gtf"); d != files {
 		t.Fatalf("dev lib %q", d)
 	}
 	t.Setenv("WPMU_SCRIPTLIBS", "")
 	r := &recorder{}
-	e, err := New(Options{Emit: r, Version: "test", Home: home, NoRC: true})
+	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: filepath.Join(home, ".wpmu"), NoRC: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.Start()
 	defer e.Close()
-	eventually(t, r, "note", func() bool { return r.has("/fetch_libs") })
+	eventually(t, r, "boot-done", func() bool { return len(r.named("boot-done")) == 1 })
+	eventually(t, r, "the library", func() bool { return r.has("stdlib.tf") })
+	if r.has("tf-lib") {
+		t.Fatalf("tf-lib is named:\n%s", r.dump())
+	}
 }
 
 func TestWorldName(t *testing.T) {

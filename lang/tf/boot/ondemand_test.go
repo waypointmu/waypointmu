@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
-// clientNeeds are a client's needs as wpmu and the Client declare them: only tf-lib and cairn-tf
+// clientNeeds are a client's needs as wpmu and the Client declare them: only tf-lib and cairn-gtf
 // are start needs.
 var clientNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^1.0.0"},
@@ -32,7 +32,7 @@ func newDemandRig(t *testing.T, data string, present ...string) *rig {
 
 func (r *rig) said(s string) bool { return strings.Contains(strings.Join(r.h.out, "\n"), s) }
 
-// First start with nothing installed but cairn-tf: the start-up asks about tf-lib alone.
+// First start with nothing installed but cairn-gtf: the start-up asks about tf-lib alone.
 func TestStartOffersOnlyStartNeeds(t *testing.T) {
 	r := newDemandRig(t, t.TempDir(), LibID)
 	r.start()
@@ -168,7 +168,7 @@ func TestOfferUnknownLibrary(t *testing.T) {
 func TestMigrationLeavesOnDemandUndecided(t *testing.T) {
 	data := t.TempDir()
 	os.WriteFile(filepath.Join(data, "libs.declined"), []byte("2026\n"), 0o644)
-	in := gtfparser.New(tfHost{t})
+	in := tfe.New(tfHost{t})
 	h := &fakeHost{in: in, present: map[string]string{}}
 	New(in, Config{Front: "tui", Needs: clientNeeds, Source: &fakeSource{host: h}, Ledger: ledger.Open(data), Host: h,
 		Legacy: Legacy{Declined: filepath.Join(data, "libs.declined")}})
@@ -183,7 +183,7 @@ func TestStartNeeds(t *testing.T) {
 	for _, n := range pkg.StartNeeds(clientNeeds) {
 		ids = append(ids, n.ID)
 	}
-	if strings.Join(ids, " ") != "tf-lib cairn-tf" {
+	if strings.Join(ids, " ") != "tf-lib cairn-gtf" {
 		t.Fatal(ids)
 	}
 }

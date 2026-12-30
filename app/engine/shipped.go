@@ -35,7 +35,7 @@ func isLibNeed(id string) bool {
 	return false
 }
 
-// seedShippedLibs installs the libraries that came with the client (tf-lib, cairn-tf, help) into the library folder when the user's has none or an older one, so a first start
+// seedShippedLibs installs the libraries that came with the client (cairn-gtf, help) into the library folder when the user's has none or an older one, so a first start
 // has nothing to download. It runs before the first check for missing libraries.
 func (e *Engine) seedShippedLibs() {
 	var archives [][]byte

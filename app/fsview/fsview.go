@@ -3,9 +3,12 @@
 
 // Package fsview is the file layer of the phone apps: what a script sees of the device.
 //
+// Scripts and the player are told virtual names only (Views.Virtual makes them): the program never
+// hands the interpreter a real path.
+//
 // There are two real folders. SystemDir is the engine's own (settings, worlds, pins, history,
 // packages): a script never sees it, except that system/etc, system/usr and system/var are
-// readable as /etc, /usr and /var. UserDir is the player's (the Files app shows it): it is
+// readable as /etc, /usr and /var, and installed packages and libraries under Installed. UserDir is the player's (the Files app shows it): it is
 // /home/waypoint, readable and writable, and its real path works too, since that is what a file
 // picker hands over and what ~ expands to. Nothing else exists.
 //
@@ -23,7 +26,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/vfs"
 )
 
@@ -44,9 +47,6 @@ type Views struct {
 	user   *vfs.Dir
 	users  []string // UserDir as given and with symlinks resolved (/var and /private/var)
 	system []string // likewise SystemDir
-	// code names the folders of installed code (libraries, packages) a script may read by their
-	// real paths, and the engine's own startup files. Set by the engine.
-	code func() (dirs, files []string)
 }
 
 var (
@@ -104,8 +104,67 @@ func New(l Layout) (*Views, error) {
 // UserDir is the player's real folder: what HOME should be, and the working folder.
 func (v *Views) UserDir() string { return v.users[0] }
 
-// SetCode says where installed code is (see Views.code).
-func (v *Views) SetCode(code func() (dirs, files []string)) { v.code = code }
+// Installed is where scripts see the packages and libraries the engine installed, read only.
+const Installed = "/usr/local/share/waypointmu/installed"
+
+// installed is Installed's folders and where each is in the system folder.
+var installed = map[string]string{"pkgs": "pkgs", "lib": "lib", "libs": "libs", "packages": "packages/library",
+	"shipped": "cache/shipped", "offers": "cache/offers",
+	"gtflib": "shipped/gtflib"}
+
+// ownFiles are the engine's own startup files at the top of the system folder, readable under Installed.
+var ownFiles = []string{"a11y-rules.tf", "clientrc", "common.rc", "gui.rc"}
+
+// Virtual is the name scripts and messages use for a real path: the player's files under Home, the
+// program's tree under /etc, /usr and /var, installed code under Installed, and anything else of the
+// engine's under /var/lib/waypointmu (a name only: it cannot be read). Any other name is unchanged.
+func (v *Views) Virtual(real string) string {
+	if !filepath.IsAbs(real) {
+		return real
+	}
+	p := filepath.Clean(real)
+	if rel, ok := under(v.users, p); ok {
+		return pathpkg.Join(Home, rel)
+	}
+	rel, ok := under(v.system, p)
+	if !ok {
+		return real
+	}
+	for _, n := range []string{"etc", "usr", "var"} {
+		if rel == n || strings.HasPrefix(rel, n+"/") {
+			return "/" + rel
+		}
+	}
+	for name, sub := range installed {
+		if rel == sub || strings.HasPrefix(rel, sub+"/") {
+			return pathpkg.Join(Installed, name, strings.TrimPrefix(rel, sub))
+		}
+	}
+	if slices.Contains(ownFiles, rel) {
+		return pathpkg.Join(Installed, rel)
+	}
+	return pathpkg.Join("/var/lib/waypointmu", rel)
+}
+
+// installedAt is the real folder and the name in it behind a name under Installed.
+func (v *Views) installedAt(p string) (root, rel string, ok bool) {
+	rest, ok := strings.CutPrefix(p, Installed+"/")
+	if !ok {
+		return "", "", false
+	}
+	if slices.Contains(ownFiles, rest) {
+		return v.system[0], rest, true
+	}
+	name, rel, _ := strings.Cut(rest, "/")
+	sub, ok := installed[name]
+	if !ok {
+		return "", "", false
+	}
+	if rel == "" {
+		rel = "."
+	}
+	return filepath.Join(v.system[0], filepath.FromSlash(sub)), rel, true
+}
 
 func forms(dir string) []string {
 	abs, err := filepath.Abs(dir)
@@ -142,30 +201,6 @@ func (v *Views) tilde(name string) string {
 	return name
 }
 
-// codeAt is the installed code folder (or startup file) p is in: the folder and the name in it.
-func (v *Views) codeAt(p string) (root, rel string, ok bool) {
-	if v.code == nil {
-		return "", "", false
-	}
-	dirs, files := v.code()
-	for _, f := range files {
-		for _, form := range forms(f) {
-			if p == form {
-				return filepath.Dir(f), filepath.Base(f), true
-			}
-		}
-	}
-	for _, d := range dirs {
-		if d == "" || !filepath.IsAbs(d) {
-			continue
-		}
-		if r, ok := under(forms(d), p); ok {
-			return d, r, true
-		}
-	}
-	return "", "", false
-}
-
 // resolve finds the folder a script's name is in, and the name inside it. A relative name is in
 // the player's folder.
 func (v *Views) resolve(name string, write bool) (vfs.FS, string, error) {
@@ -181,7 +216,7 @@ func (v *Views) resolve(name string, write bool) (vfs.FS, string, error) {
 	if rel, ok := under(v.users, p); ok {
 		return v.user, rel, nil
 	}
-	if root, rel, ok := v.codeAt(p); ok {
+	if root, rel, ok := v.installedAt(p); ok {
 		if write {
 			return nil, "", vfs.ErrReadOnly
 		}
@@ -322,9 +357,12 @@ func resolveExisting(p string) (string, error) {
 // ---- TinyFugue ----
 
 // TF is the interpreter's file system (/load, /save, /saveworld, fwrite, /quote ').
-func (v *Views) TF() gtfparser.FS { return tfFS{v} }
+func (v *Views) TF() tfe.FS { return tfFS{v} }
 
 type tfFS struct{ v *Views }
+
+// Getwd is the player's folder, by the name scripts know it.
+func (t tfFS) Getwd() (string, error) { return Home, nil }
 
 func (t tfFS) Stat(name string) (os.FileInfo, error) { return t.v.Stat(name) }
 
@@ -394,32 +432,32 @@ func (t tfFS) LogName(name string) string {
 // Policy refuses programs and /lcd. throughFS says the interpreter opens every script file through
 // TF() (gtfparser's OpensThroughFS), which confines them. An older one opens /log and tfopen() on
 // the host itself; then a name is allowed only when opening it directly is as safe.
-func (v *Views) Policy(throughFS bool) gtfparser.Policy { return policy{v, throughFS} }
+func (v *Views) Policy(throughFS bool) tfe.Policy { return policy{v, throughFS} }
 
 type policy struct {
 	v         *Views
 	throughFS bool
 }
 
-func (p policy) Allow(op gtfparser.Op, detail string) error {
-	if p.throughFS && (op == gtfparser.OpFileRead || op == gtfparser.OpFileWrite) {
+func (p policy) Allow(op tfe.Op, detail string) error {
+	if p.throughFS && (op == tfe.OpFileRead || op == tfe.OpFileWrite) {
 		return nil
 	}
 	switch op {
-	case gtfparser.OpShell:
+	case tfe.OpShell:
 		return errProgram
-	case gtfparser.OpDirChange:
+	case tfe.OpDirChange:
 		return errLcd
-	case gtfparser.OpFileRead:
+	case tfe.OpFileRead:
 		return p.v.direct(detail, false)
-	case gtfparser.OpFileWrite:
+	case tfe.OpFileWrite:
 		return p.v.direct(detail, true)
 	}
 	return nil
 }
 
 // direct says whether name may reach a call that opens host files itself. Such a call gets the
-// player's real folder, installed code for reading, or a virtual path that names nothing on the
+// player's real folder, or a virtual path that names nothing on the
 // host (where it fails, harmlessly, and FS-backed calls find it in the view).
 func (v *Views) direct(name string, write bool) error {
 	p := v.tilde(name)
@@ -441,15 +479,6 @@ func (v *Views) direct(name string, write bool) error {
 	}
 	if _, ok := under(v.users, real); ok {
 		return nil
-	}
-	if _, _, ok := v.codeAt(p); ok {
-		if write {
-			return vfs.ErrReadOnly
-		}
-		if _, _, ok := v.codeAt(real); ok {
-			return nil
-		}
-		return errOutside
 	}
 	if _, ok := under(v.system, real); ok {
 		return errOutside

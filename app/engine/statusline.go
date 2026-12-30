@@ -5,7 +5,7 @@ package engine
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // TinyFugue's status area (/status_add, %status_fields, %status_height) in the window's status
@@ -29,7 +29,7 @@ func (e *Engine) statusFields(cols int) []statusField {
 	for _, row := range e.in.StatusRows(cols) {
 		for _, sp := range row.Spans {
 			f := sp.Field
-			if f.Kind == gtfparser.StatusPad || (f.Kind == gtfparser.StatusInternal && statusShownByBar[f.Name]) {
+			if f.Kind == tfe.StatusPad || (f.Kind == tfe.StatusInternal && statusShownByBar[f.Name]) {
 				continue
 			}
 			r := []rune(sp.Text)
@@ -38,7 +38,7 @@ func (e *Engine) statusFields(cols int) []statusField {
 				continue
 			}
 			name := f.Name
-			if f.Kind == gtfparser.StatusInternal {
+			if f.Kind == tfe.StatusInternal {
 				name = "@" + name
 			}
 			out = append(out, statusField{Name: name, Text: val, Attrs: sp.Attrs})

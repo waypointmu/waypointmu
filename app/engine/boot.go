@@ -3,9 +3,9 @@
 package engine
 
 // boot.go: TF is the boot layer (waypointmu ruling R6a; docs/design/08, "Startup: TF is the boot
-// layer"). The client finds and loads cairn-tf's entry point, stdlib.wpmu-gui.tf, which runs the
-// start-up through waypointmu/lang/tf/boot's commands; the steps below are this client's part of
-// it. Without cairn-tf (or with --no-stdlib) the same steps run in the fixed order, as before.
+// layer"). The client finds and loads cairn-gtf's entry point (cairn-gtf.gtfx), which loads the
+// engine's library and runs the start-up through waypointmu/lang/tf/boot's commands; the steps below are this client's part of
+// it. Without cairn-gtf (or with --no-stdlib) the same steps run in the fixed order, as before.
 
 import (
 	"context"
@@ -45,11 +45,7 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 	e := h.e
 	var dir string
 	var ok bool
-	if id == "tf-lib" && e.libDir != "" {
-		dir, ok = e.libDir, true
-	} else {
-		dir, ok = findLibIn(e.data, id, needFor(id))
-	}
+	dir, ok = findLibIn(e.data, id, needFor(id))
 	if !ok {
 		return "", "", false
 	}
@@ -65,20 +61,13 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 func (h bootHost) Installed(f pkg.Found, during bool) {
 	e := h.e
 	switch f.ID {
-	case "tf-lib":
-		if e.libDir == "" {
-			e.useTFLib(f.Dir)
-			if !during { // after start-up: load it now, as /fetch_libs does
-				e.loadStdlib(f.Dir)
-			}
-		}
 	case mudletLuaID:
 		if !during {
 			e.mudletLuaArrived() // worlds in Mudlet mode start their Lua again with it (mudlet.go)
 		}
 	case boot.LibID:
 		if !during {
-			e.echo("% cairn-tf is installed; it runs from the next start.")
+			e.echo("% cairn-gtf is installed; it runs from the next start.")
 		}
 	}
 }
@@ -121,14 +110,9 @@ func (e *Engine) bootStep(name string) {
 	mode := e.boot.Mode()
 	switch name {
 	case boot.StepTFLib: // the fixed order
-		if e.libDir == "" {
-			if e.phone() {
-				return
-			}
-			e.echo("% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. Help > Libraries (or /fetch_libs) downloads it to ~/.wpmu/libs, shared with wpmu.")
-			return
+		if e.libDir != "" {
+			e.loadStdlib(e.libDir)
 		}
-		e.loadStdlib(e.libDir)
 	case boot.StepWorlds:
 		e.setWorldFile()
 		e.defineVer()
@@ -139,9 +123,6 @@ func (e *Engine) bootStep(name string) {
 		}
 		e.loadLoader()
 	case boot.StepStartup:
-		if e.boot.Cairn() && e.libDir == "" && !mode.Safe && !e.phone() {
-			e.echo("% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. /lib install tf-lib downloads it.")
-		}
 		e.loadSystemRC()
 		for _, n := range pkg.ShadowNotes(e.libShadows, e.libFound.Version) {
 			e.echo("% " + n)
@@ -322,8 +303,11 @@ func (e *Engine) libDecision(id string) (decision, autoUpdate string) {
 	return
 }
 
-// cairnDir is cairn-tf's folder, or "".
+// cairnDir is cairn-gtf's folder, or "".
 func (e *Engine) cairnDir() string {
 	d, _ := findLibIn(e.data, boot.LibID, needFor(boot.LibID))
 	return d
 }
+
+// Name is how the boot's messages name a file (lang/tf/boot).
+func (h bootHost) Name(path string) string { return h.e.named(path) }

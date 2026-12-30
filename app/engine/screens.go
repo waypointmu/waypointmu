@@ -17,10 +17,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -180,13 +180,13 @@ var objectRef = regexp.MustCompile(`(?i)^(#-?[0-9]+|me|here)(/\S+)?$`)
 // offered (not a MUSH, or no editor installed) unless it is plainly a dbref, which says how to get it.
 func (e *Engine) wrapEditCommand() {
 	prev, had := e.in.Command("edit")
-	tf := func(in *gtfparser.Interp, args string) gtfparser.Value {
+	tf := func(in *tfe.Interp, args string) tfe.Value {
 		if had {
 			return prev(in, args)
 		}
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	e.in.RegisterCommand("edit", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	e.in.RegisterCommand("edit", func(in *tfe.Interp, args string) tfe.Value {
 		a := strings.TrimSpace(args)
 		if !objectRef.MatchString(a) || in.FindMacro(a) != nil || in.CurrentOrigin() != "" {
 			return tf(in, args)
@@ -194,13 +194,13 @@ func (e *Engine) wrapEditCommand() {
 		w := e.scriptWorld()
 		if s := e.screenByCommand(w, objeditCommand); s != nil {
 			openScreenFor(s, w, a)
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		if !e.objectEditorExpected(w) || !strings.HasPrefix(a, "#") && e.attached(w) == nil {
 			return tf(in, args) // me and here may be anything of TinyFugue's where there is no editor to open
 		}
 		e.noScreen(w, objeditCommand)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	})
 }
 
@@ -228,14 +228,14 @@ func (e *Engine) registerScreenCommand(name string) {
 		e.screens.commands = map[string]bool{}
 	}
 	e.screens.commands[name] = true
-	e.in.RegisterCommand(name, func(_ *gtfparser.Interp, args string) gtfparser.Value {
+	e.in.RegisterCommand(name, func(_ *tfe.Interp, args string) tfe.Value {
 		w := e.scriptWorld()
 		if s := e.screenByCommand(w, name); s != nil {
 			openScreenFor(s, w, strings.TrimSpace(args))
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		e.noScreen(w, name)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	})
 }
 

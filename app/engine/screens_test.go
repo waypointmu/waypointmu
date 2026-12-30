@@ -5,7 +5,8 @@ package engine
 import (
 	"bufio"
 	"encoding/json"
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/perm"
 	"net"
 	"os"
 	"path/filepath"
@@ -368,8 +369,7 @@ func TestEditByAnOriginIsTinyFugues(t *testing.T) {
 	s.connect(screenGame(t))
 	s.link("mush", dir)
 	eventually(t, s.r, "the offer", func() bool { return len(s.e.Screens()) == 1 })
-	s.e.in.SetOriginRestriction("peer:p", gtfparser.RestrictFile)
-	s.e.in.ExecAs("peer:p", "/edit #99") // not opened
+	_ = s.e.Do(func() { s.e.in.Engine().Exec("/edit #99", engine.Source{Channel: perm.Remote}) }) // not opened
 	s.e.PlayerSend("mush", "/edit #12")
 	s.allow()
 	if o := s.answer("open", 0); o["arg"] != "#12" {

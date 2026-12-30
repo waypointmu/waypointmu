@@ -2,7 +2,7 @@
 
 // Package boot is TF as the boot layer of both WaypointMU clients (ruling R6a; docs/design/08,
 // "Startup: TF is the boot layer"). The client hands it the interpreter and a Host; boot reads
-// the ledger into %wpstate_*, loads the entry point of cairn-tf (stdlib.wpmu-<front>.tf) and
+// the ledger into %wpstate_*, loads the entry point of cairn-gtf (cairn-gtf.gtfx or .tf) and
 // gives TF the commands it orchestrates start-up with: /lib (library checks, consent, installs,
 // update checks; the work is pkg.Libs, off the engine loop), /wpask (a yes/no question in the
 // front end's way), /wpstate (the ledger), /wpmu_boot (the client's own boot steps) and /ext
@@ -17,15 +17,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/diaglog"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
-// Boot steps a client implements (Host.Step). "tflib" is the fixed order's own load of tf-lib's
-// stdlib.tf (with no cairn-tf); the others are /wpmu_boot's.
+// Boot steps a client implements (Host.Step). "tflib" is the fixed order's own load of the engine's
+// stdlib.tf (with no cairn-gtf); the others are /wpmu_boot's.
 const (
 	StepTFLib    = "tflib"
 	StepWorlds   = "worlds"
@@ -37,7 +37,7 @@ const (
 
 // Hook events (gtfparser v0.0.16).
 const (
-	HookBootDone   = "WPMU_BOOT_DONE"
+	HookBootDone   = "GTF_BOOT_DONE"
 	HookWorldReady = "WORLD_READY"
 )
 
@@ -62,10 +62,10 @@ type Host interface {
 	// ~/.wpmu/libs in range): its folder and version ("" when unknown).
 	Locate(id string) (dir, version string, ok bool)
 	// Installed is told about a library just installed; boot is true while start-up runs (the
-	// boot loads tf-lib itself then; afterwards a client uses it at once or at the next start).
+	// boot loads the engine's library itself; afterwards a client uses it at once or at the next start).
 	Installed(f pkg.Found, boot bool)
 	// Step runs one of the client's boot steps (StepTFLib, StepWorlds, StepStartup, StepActivate,
-	// StepRestore); boot fires the WPMU_BOOT_DONE hook itself after StepDone.
+	// StepRestore); boot fires the GTF_BOOT_DONE hook itself after StepDone.
 	Step(name string)
 }
 
@@ -97,7 +97,7 @@ type Config struct {
 	CheckEvery  time.Duration    // the library update check (default 24h)
 	Timeout     time.Duration    // registry requests at start (default 15s)
 	Diag        *diaglog.Log     // the diagnostics log: the start mode, start-up errors, library installs (nil: none)
-	// CairnSearch gives the folders cairn-tf's files are looked for in, for the installed copy in
+	// CairnSearch gives the folders cairn-gtf's files are looked for in, for the installed copy in
 	// dir: a person's own override files first, then dir itself (nil: just dir).
 	CairnSearch func(dir string) []string
 }
@@ -105,7 +105,7 @@ type Config struct {
 // Boot runs a client's start-up.
 type Boot struct {
 	cfg  Config
-	in   *gtfparser.Interp
+	in   *tfe.Interp
 	h    Host
 	led  *ledger.Ledger
 	mode Mode
@@ -125,7 +125,7 @@ type Boot struct {
 
 // New registers boot's commands and functions in the interpreter, migrates the old decision
 // files when the ledger does not exist yet, and reads the ledger into %wpstate_* (step 1).
-func New(in *gtfparser.Interp, cfg Config) *Boot {
+func New(in *tfe.Interp, cfg Config) *Boot {
 	if cfg.Now == nil {
 		cfg.Now = core.RealClock{}.Now
 	}
@@ -146,10 +146,10 @@ func New(in *gtfparser.Interp, cfg Config) *Boot {
 // Mode is the start mode (safe after an unusable --stdlib).
 func (b *Boot) Mode() Mode { return b.mode }
 
-// Finished reports whether start-up has finished (WPMU_BOOT_DONE fired, or safe mode's steps ran).
+// Finished reports whether start-up has finished (GTF_BOOT_DONE fired, or safe mode's steps ran).
 func (b *Boot) Finished() bool { return b.finished }
 
-// Cairn reports whether an entry point (cairn-tf or --stdlib) runs this start-up.
+// Cairn reports whether an entry point (cairn-gtf or --stdlib) runs this start-up.
 func (b *Boot) Cairn() bool { return b.entry != "" }
 
 // StepRan reports whether a /wpmu_boot step has run.
@@ -163,7 +163,7 @@ func (b *Boot) Start(cairnDir string) {
 		return
 	}
 	b.started = true
-	entry, dir, err := Entry(b.mode, b.cfg.Front, cairnDir)
+	entry, dir, err := Entry(b.mode, cairnDir)
 	if err != nil {
 		b.h.Echo("% " + err.Error() + "; starting in safe mode instead.")
 		b.cfg.Diag.Errorf("boot", "", "%v; starting in safe mode instead", err)
@@ -190,10 +190,10 @@ func (b *Boot) Start(cairnDir string) {
 		if b.cfg.CairnSearch != nil && dir == cairnDir {
 			search = b.cfg.CairnSearch(dir)
 		}
-		b.in.LibDirs = append(b.in.LibDirs, search...) // after tf-lib's: %TFLIBDIR stays tf-lib's
+		b.in.AddLibDirs(search...) // after the engine's library: %TFLIBDIR stays its folder
 		if err := b.loadQuiet(entry); err != nil {
-			b.h.Echo(fmt.Sprintf("%% cairn-tf: %s: %v; started without it (wpmu --safe, /lib status).", entry, err))
-			b.cfg.Diag.Errorf("boot", "", "cairn-tf: %s: %v; started without it", entry, err)
+			b.h.Echo(fmt.Sprintf("%% cairn-gtf: %s: %v; started without it (wpmu --safe, /lib status).", entry, err))
+			b.cfg.Diag.Errorf("boot", "", "cairn-gtf: %s: %v; started without it", entry, err)
 		}
 	} else {
 		b.step(StepTFLib)
@@ -250,6 +250,9 @@ func (b *Boot) step(name string) {
 		return
 	}
 	b.h.Step(name)
+	if name == StepTFLib {
+		b.in.InstallLibraryFallbacks() // what the library, loaded or not, has not defined
+	}
 }
 
 // begin and end bracket a question or download started during boot.

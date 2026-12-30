@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // end closes world's connection the way a client does when the game hangs up: the session stays
@@ -66,8 +66,8 @@ func TestReconnectUnnamedWorld(t *testing.T) {
 func TestReconnectNamedWorld(t *testing.T) {
 	f := &fake{}
 	h := newHost(t, f)
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "game", Character: "alice", Password: "secret", Host: "example.org", Port: "4201", SSL: true})
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "other", Host: "example.net", Port: "23"})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "game", Character: "alice", Password: "secret", Host: "example.org", Port: "4201", SSL: true})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "other", Host: "example.net", Port: "23"})
 	h.in.Exec("/connect game")
 	h.in.Exec("/connect other")
 	if len(connects(f)) != 2 {
@@ -75,7 +75,7 @@ func TestReconnectNamedWorld(t *testing.T) {
 	}
 	end(h, f, "game")
 	// the world was redefined since: the address it last connected to wins
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "game", Host: "moved.example.org", Port: "9999", SSL: true})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "game", Host: "moved.example.org", Port: "9999", SSL: true})
 	f.calls = nil
 	h.in.Exec("/reconnect game")
 	if got := connects(f); len(got) != 1 || got[0] != "connect game example.org 4201 ssl" {
@@ -108,7 +108,7 @@ func TestReconnectNothing(t *testing.T) {
 func TestReconnectDefinedWorld(t *testing.T) {
 	f := &fake{}
 	h := newHost(t, f)
-	h.in.DefineWorld(gtfparser.WorldInfo{Name: "game", Host: "example.org", Port: "4201"})
+	h.in.DefineWorld(tfe.WorldInfo{Name: "game", Host: "example.org", Port: "4201"})
 	h.in.Exec("/reconnect game")
 	if got := connects(f); len(got) != 1 || got[0] != "connect game example.org 4201" {
 		t.Fatalf("got %q", got)

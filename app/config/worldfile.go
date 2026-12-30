@@ -21,7 +21,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // WorldFileName is the shared world list in ~/.wpmu.
@@ -45,15 +45,15 @@ func (quietHost) Echo(string)              {}
 func (quietHost) Send(string, string) bool { return false }
 
 // readWorldFile reads the TF worlds of path (none when it does not exist).
-func readWorldFile(path string) ([]gtfparser.WorldInfo, error) {
+func readWorldFile(path string) ([]tfe.WorldInfo, error) {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
-	in := gtfparser.New(quietHost{}, gtfparser.WithoutEnvironment())
+	in := tfe.New(quietHost{})
 	if err := in.LoadFile(path); err != nil {
 		return nil, err
 	}
-	var out []gtfparser.WorldInfo
+	var out []tfe.WorldInfo
 	for _, w := range in.Worlds() {
 		if w.Temp || strings.EqualFold(w.Name, "default") {
 			continue
@@ -65,9 +65,10 @@ func readWorldFile(path string) ([]gtfparser.WorldInfo, error) {
 
 // writeWorldFile writes ws as /saveworld does.
 // ids are the worlds' ids by name (nil: none written): each goes in front of its world's line.
-func writeWorldFile(path string, ws []gtfparser.WorldInfo, ids map[string]string) error {
-	in := gtfparser.New(quietHost{}, gtfparser.WithoutEnvironment())
+func writeWorldFile(path string, ws []tfe.WorldInfo, ids map[string]string) error {
+	in := tfe.New(quietHost{})
 	for _, w := range ws {
+		w.ID = "" // the ids written are ids', below
 		if _, err := in.PutWorld(w); err != nil {
 			return err
 		}
@@ -85,8 +86,8 @@ func writeWorldFile(path string, ws []gtfparser.WorldInfo, ids map[string]string
 }
 
 // tfWorld is the shared part of a client world (pw: a password wpmu keeps in the file).
-func tfWorld(w World, tfType, pw string) gtfparser.WorldInfo {
-	t := gtfparser.WorldInfo{Name: TFWorldName(w.Name), Type: tfType, Host: w.Host, Port: strconv.Itoa(w.Port), SSL: w.TLS, Password: pw}
+func tfWorld(w World, tfType, pw string) tfe.WorldInfo {
+	t := tfe.WorldInfo{Name: TFWorldName(w.Name), Type: tfType, Host: w.Host, Port: strconv.Itoa(w.Port), SSL: w.TLS, Password: pw}
 	if w.Login != nil {
 		t.Character = w.Login.CharName
 	}
@@ -94,8 +95,8 @@ func tfWorld(w World, tfType, pw string) gtfparser.WorldInfo {
 }
 
 // WorldFileLine is a world as TinyFugue's /saveworld writes it: one "/test addworld(...)" line.
-func WorldFileLine(w gtfparser.WorldInfo) (string, error) {
-	in := gtfparser.New(quietHost{}, gtfparser.WithoutEnvironment())
+func WorldFileLine(w tfe.WorldInfo) (string, error) {
+	in := tfe.New(quietHost{})
 	put, err := in.PutWorld(w)
 	if err != nil {
 		return "", err
@@ -158,7 +159,7 @@ func LineWorld(l string) string {
 // that defines w (or a world named in also: its name before a rename) is replaced by w's line, or
 // w's line is appended; every other line of the file (comments, other worlds, other commands)
 // stays as it was. The file is created when missing, readable only by its owner.
-func SaveWorldLine(path string, w gtfparser.WorldInfo, also ...string) error {
+func SaveWorldLine(path string, w tfe.WorldInfo, also ...string) error {
 	line, err := WorldFileLine(w)
 	if err != nil {
 		return err

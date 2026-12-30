@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 )
 
-func newInterp(t *testing.T) *gtfparser.Interp {
+func newInterp(t *testing.T) *tfe.Interp {
 	t.Helper()
 	h := NewHost(&fake{})
-	in := gtfparser.New(h, gtfparser.WithoutEnvironment())
+	in := tfe.New(h)
 	h.Attach(in)
 	return in
 }

@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // legacy files: worlds.json, settings.json, window.json, squatters.json, files.json (version 1).
@@ -181,4 +181,4 @@ func copyHistory(src, dst string) ([]string, error) {
 	return took, nil
 }
 
-var _ gtfparser.WorldInfo
+var _ tfe.WorldInfo

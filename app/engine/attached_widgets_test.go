@@ -9,9 +9,9 @@ import (
 	"github.com/waypointmu/waypointmu/devtools"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/widgetset"
 )
 
@@ -129,8 +129,8 @@ func TestAttachedRules(t *testing.T) {
 // The saved world of the relay world's address gives the TinyFugue type.
 func TestAttachedSavedWorldTFType(t *testing.T) {
 	e, _ := newEngine(t)
-	e.o.Worlds = func() []gtfparser.WorldInfo {
-		return []gtfparser.WorldInfo{{Name: "trek", Type: "tiny.muck", Host: "trek.example", Port: "4201", ID: "saved1"}}
+	e.o.Worlds = func() []tfe.WorldInfo {
+		return []tfe.WorldInfo{{Name: "trek", Type: "tiny.muck", Host: "trek.example", Port: "4201", ID: "saved1"}}
 	}
 	attachWorld(t, e, "cobramush")
 	var g widgetset.GameInfo

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // GameTypeAccess is how the TF game-type command and functions reach a client's connections.
@@ -26,14 +26,14 @@ type GameTypeAccess struct {
 //	/gametype [-w<world>] <type>|auto     choose it for this connection (auto: detect again)
 //	gametype([world])                     the type ("" when unknown or not connected)
 //	gametype_info(field [, world])        type, family, name, source, confidence, signal, detected
-func RegisterGameType(in *gtfparser.Interp, a GameTypeAccess) {
-	cur := func(in *gtfparser.Interp, w string) string {
+func RegisterGameType(in *tfe.Interp, a GameTypeAccess) {
+	cur := func(in *tfe.Interp, w string) string {
 		if w == "" {
 			w = in.CurrentWorld()
 		}
 		return w
 	}
-	in.RegisterCommand("gametype", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	in.RegisterCommand("gametype", func(in *tfe.Interp, args string) tfe.Value {
 		f := strings.Fields(args)
 		w := ""
 		if len(f) > 0 && strings.HasPrefix(f[0], "-w") {
@@ -42,38 +42,38 @@ func RegisterGameType(in *gtfparser.Interp, a GameTypeAccess) {
 		w = cur(in, w)
 		if w == "" {
 			a.Echo("% gametype: no world")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if len(f) == 0 {
 			g, ok := a.Get(w)
 			switch {
 			case !ok:
 				a.Echo("% gametype: " + w + " is not connected")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			case g.Type == "":
 				a.Echo("% " + w + ": game type not detected yet")
 			default:
 				a.Echo(fmt.Sprintf("%% %s: game type %s (%s, %s %.2f: %s)", w, g.Type, g.Name, g.Source, g.Confidence, g.Signal))
 			}
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		if err := a.Set(w, f[0]); err != nil {
 			a.Echo("% gametype: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	})
-	in.RegisterFunction("gametype", func(in *gtfparser.Interp, v []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("gametype", func(in *tfe.Interp, v []tfe.Value) (tfe.Value, error) {
 		w := ""
 		if len(v) > 0 {
 			w = v[0].String()
 		}
 		g, _ := a.Get(cur(in, w))
-		return gtfparser.Str(g.Type), nil
+		return tfe.Str(g.Type), nil
 	})
-	in.RegisterFunction("gametype_info", func(in *gtfparser.Interp, v []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("gametype_info", func(in *tfe.Interp, v []tfe.Value) (tfe.Value, error) {
 		if len(v) == 0 {
-			return gtfparser.Str(""), fmt.Errorf("gametype_info: field expected (type, family, name, source, confidence, signal, detected)")
+			return tfe.Str(""), fmt.Errorf("gametype_info: field expected (type, family, name, source, confidence, signal, detected)")
 		}
 		w := ""
 		if len(v) > 1 {
@@ -82,11 +82,11 @@ func RegisterGameType(in *gtfparser.Interp, a GameTypeAccess) {
 		g, _ := a.Get(cur(in, w))
 		x, ok := g.Fields()[strings.ToLower(v[0].String())]
 		if !ok {
-			return gtfparser.Str(""), fmt.Errorf("gametype_info: unknown field %q", v[0].String())
+			return tfe.Str(""), fmt.Errorf("gametype_info: unknown field %q", v[0].String())
 		}
 		if f, isF := x.(float64); isF {
-			return gtfparser.Str(fmt.Sprintf("%.2f", f)), nil
+			return tfe.Str(fmt.Sprintf("%.2f", f)), nil
 		}
-		return gtfparser.Str(fmt.Sprint(x)), nil
+		return tfe.Str(fmt.Sprint(x)), nil
 	})
 }

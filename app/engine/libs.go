@@ -2,7 +2,9 @@
 
 package engine
 
-// libs.go: script libraries live outside the binary (waypointmu ruling R6). The client needs the
+// libs.go: the engine's standard library (gtflib, MIT) is part of the program (tfe/gtflib) and
+// loads at every start. The other script libraries live outside the binary (waypointmu ruling R6).
+// The client needs the
 // same libraries as wpmu and shares its library folder, ~/.wpmu/libs (recorded in
 // ~/.wpmu/libs.lock), so a library either program downloaded serves both. Each is a signed
 // release of waypointmu-libs listed in the WaypointMU registry; waypointmu/pkg checks the registry
@@ -13,8 +15,9 @@ package engine
 // agreement. "Not now" is remembered in ~/.wpmu/libs.declined, the file wpmu uses, so neither
 // program asks again on every start; Help > Libraries and /fetch_libs still offer it.
 //
-// No environment variable is needed. For development, $TFLIBDIR (tf-lib) and $WPMU_SCRIPTLIBS
-// (a waypointmu-libs checkout) are looked at first, as wpmu does.
+// No environment variable is needed. For development, $GTFLIB (another gtflib folder) and
+// $WPMU_SCRIPTLIBS (a waypointmu-libs checkout) are looked at first, as wpmu does. TinyFugue's own
+// library (tf-lib) and cairn-tf are not used: an installed copy stays on disk and is never loaded.
 
 import (
 	"context"
@@ -31,21 +34,20 @@ import (
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe/gtflib"
 )
 
 // mudletLuaID is Mudlet's Lua library (lua_mode=mudlet).
 const mudletLuaID = "mudlet-lua"
 
-// libNeeds are the libraries the client works with, as wpmu's (tf-lib first): the TinyFugue
-// library and cairn-tf, needed at start, and the on-demand ones (pkg.Need.OnDemand; waypointmu
-// docs/design/25 4.5), fetched only when a feature first needs them, never offered at start:
-// mudlet-lua when a Mudlet
+// libNeeds are the libraries the client works with, as wpmu's: cairn-gtf, needed at start, and the
+// on-demand ones (pkg.Need.OnDemand; waypointmu docs/design/25 4.5), fetched only when a feature
+// first needs them, never offered at start: mudlet-lua when a Mudlet
 // package chooses it (mpkg's lualib.go, through libsHost) or a world in Mudlet mode starts its Lua
 // (mudlet.go offerMudletLua). The boot manages every one: /lib list, /lib install, the update
 // check of the installed ones and the decisions Preferences shows.
 var libNeeds = []pkg.Need{
-	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: boot.LibID, Range: "^0.1.3"},                  // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.2: /lconnect, /rconnect; 0.1.3: /addworld and /listworlds open the World manager (cairn-worlds.tf)
+	{ID: boot.LibID, Range: "^0.1.0"},                  // cairn-gtf: WaypointMU's library over the engine's, the boot layer (boot.go)
 	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
 	// help: the help topics (helppkg.go). A floor, never a ceiling: the first help that documents every command of this client.
 	{ID: HelpLibID, Range: ">=" + HelpMinVersion},
@@ -113,23 +115,23 @@ func (h libsHost) Offer(id, why string, done func(result string)) { h.e.offerLib
 
 func (h libsHost) Interactive() bool { return h.e.boot == nil || h.e.boot.Interactive() }
 
-// libProbe is the file that marks a folder as the library.
-func libProbe(id string) string {
+// libHas reports whether dir holds the library: the file that marks it is there.
+func libHas(dir, id string) bool {
 	switch id {
-	case "tf-lib":
-		return "stdlib.tf"
 	case mudletLuaID:
-		return filepath.Join("lua", "LuaGlobal.lua")
+		return fileExists(filepath.Join(dir, "lua", "LuaGlobal.lua"))
 	case boot.LibID:
-		return boot.Common
+		_, ok := boot.EntryFile(dir)
+		return ok
 	case HelpLibID:
-		return helpProbe
+		return fileExists(filepath.Join(dir, helpProbe))
 	}
-	return id + ".js"
+	return fileExists(filepath.Join(dir, id+".js"))
 }
 
 // withheld are the libraries this program never fetches, installs or loads: TinyFugue's library
-// is GPL, which a phone app cannot carry (docs/design/phones).
+// is GPL, which a phone app cannot carry (docs/design/phones). The client does not use it; a
+// package that asks for it does not get it on a phone.
 func (e *Engine) withheld() []string {
 	if e.phone() {
 		return []string{"tf-lib"}
@@ -156,13 +158,13 @@ func newLibs(data, version string) *pkg.Libs {
 
 // devLib is a library in $WPMU_SCRIPTLIBS: <dir>/<id> or a waypointmu-libs checkout's <dir>/<id>/files.
 // Developer mode only (waypointmu pkg/developer.go).
-func devLib(data, id, probe string) (string, bool) {
+func devLib(data, id string) (string, bool) {
 	d := pkg.Override(data, "WPMU_SCRIPTLIBS")
 	if d == "" {
 		return "", false
 	}
 	for _, c := range []string{filepath.Join(d, id), filepath.Join(d, id, "files")} {
-		if fileExists(filepath.Join(c, probe)) {
+		if libHas(c, id) {
 			return c, true
 		}
 	}
@@ -200,25 +202,13 @@ func findLib(data, id string) (string, bool) {
 
 // findLibIn is findLib for the versions need allows. The development overrides always count.
 func findLibIn(data, id string, need pkg.Need) (string, bool) {
-	probe := libProbe(id)
-	if id == "tf-lib" {
-		if d := pkg.Override(data, "TFLIBDIR"); d != "" {
-			return d, true
-		}
-	}
-	if d, ok := devLib(data, id, probe); ok {
+	if d, ok := devLib(data, id); ok {
 		return d, true
 	}
-	if f, ok := newLibs(data, "").Find(need); ok && fileExists(filepath.Join(f.Dir, probe)) {
+	if f, ok := newLibs(data, "").Find(need); ok && libHas(f.Dir, id) {
 		return f.Dir, true
 	}
 	return "", false
-}
-
-// FindTFLib returns the tf library folder (holding stdlib.tf) of a data folder, or "" when none is installed.
-func FindTFLib(data string) string {
-	d, _ := findLib(data, "tf-lib")
-	return d
 }
 
 // scriptLib finds an installed script library by id (its folder holds <id>.js): an extension's
@@ -249,7 +239,7 @@ type LibStatus struct {
 	Missing  []LibInfo `json:"missing"`  // what would be downloaded
 	Absent   []string  `json:"absent"`   // ids not installed (including any the registry does not carry)
 	Declined bool      `json:"declined"` // "Not now" was chosen at a first-run prompt (here or in wpmu)
-	Cairn    bool      `json:"cairn"`    // cairn-tf, the boot layer, is missing (the start-up offers it here; it offers the rest)
+	Cairn    bool      `json:"cairn"`    // cairn-gtf, the boot layer, is missing (the start-up offers it here; it offers the rest)
 	Error    string    `json:"error,omitempty"`
 }
 
@@ -333,9 +323,8 @@ func (e *Engine) DeclineLibraries() error {
 	return nil
 }
 
-// FetchLibraries downloads and installs the missing start libraries, then uses them at once: TF's
-// library is loaded. Not on the loop; it returns one
-// line per library.
+// FetchLibraries downloads and installs the missing start libraries. Not on the loop; it returns
+// one line per library.
 func (e *Engine) FetchLibraries() ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -347,7 +336,6 @@ func (e *Engine) FetchLibraries() ([]string, error) {
 		if err != nil {
 			e.echo("% libraries: " + err.Error())
 		}
-		e.useNewLibraries()
 	})
 	return done, err
 }
@@ -383,51 +371,34 @@ func (e *Engine) fetchNeeds(ctx context.Context, needs []pkg.Need) ([]string, er
 	return done, nil
 }
 
-// useNewLibraries loads what was just installed (on the loop): TF's library when none was loaded.
-func (e *Engine) useNewLibraries() {
-	if e.libDir == "" {
-		if dir := FindTFLib(e.data); dir != "" {
-			e.useTFLib(dir)
-			e.loadStdlib(dir)
-		}
+// stdLibDir is the folder of the engine's standard library: Options.TFLib, a developer's $GTFLIB,
+// else the copy the program carries, put in the data folder.
+func (e *Engine) stdLibDir() (string, error) {
+	if e.o.TFLib != "" {
+		return e.o.TFLib, nil
 	}
+	if d := pkg.Override(e.data, "GTFLIB"); d != "" {
+		return d, nil
+	}
+	return gtflib.Install(e.data)
 }
 
-// useTFLib makes dir TinyFugue's library folder. A person's own files of the library (~/.wpmu/lib/tf-lib/)
-// are looked for before the installed ones, file by file; %TFLIBDIR stays the installed library.
-func (e *Engine) useTFLib(dir string) {
-	if pkg.IsWithheld(e.withheld(), "tf-lib") {
-		return // one that is on the device by some other way is not loaded either
-	}
-	l := e.libStore()
-	search := []string{dir}
-	if f, ok := l.Find(pkg.Need{ID: "tf-lib", Range: "*"}); ok && f.Dir == dir {
-		// the library's local.tf is the user's own, normally absent (stdlib.tf loads it): provide it
-		// empty in a library installed in the user's own account, as wpmu does; never in $TFLIBDIR,
-		// an administrator's or a packaged copy
-		if f.Layer == paths.LayerUser {
-			if lt := filepath.Join(dir, "local.tf"); !fileExists(lt) {
-				_ = os.WriteFile(lt, nil, 0o644)
-			}
-		}
-		search = l.SearchDirs("tf-lib", f)
-		e.libFound, e.libShadows = f, l.Shadowed("tf-lib", f)
-	}
+// useStdLib makes dir the standard library's folder, %TFLIBDIR. A person's own files of the library
+// (~/.wpmu/lib/gtflib/) are looked for before it, file by file.
+func (e *Engine) useStdLib(dir string) {
 	e.libDir = dir
-	e.in.LibDirs = append(search, e.in.LibDirs...)
-	e.in.LibHome = dir
-	e.in.SetVar("TFLIBDIR", dir)
-	e.in.SetVar("TFHELP", filepath.Join(dir, "tf-help"))
+	search := []string{e.named(filepath.Join(e.data, "lib", gtflib.Name)), e.named(dir)}
+	e.in.SetLibDirs(append(search, e.in.LibDirs()...), e.named(dir))
+	e.in.SetVar("TFLIBDIR", e.named(dir))
 }
 
 func (e *Engine) loadStdlib(dir string) {
-	if pkg.IsWithheld(e.withheld(), "tf-lib") {
-		return
-	}
-	std := filepath.Join(dir, "stdlib.tf")
+	std := filepath.Join(dir, gtflib.Entry)
 	if _, err := os.Stat(std); err == nil {
-		e.echo("% Loading commands from " + std + ".")
-		if err := e.in.LoadFile(std); err != nil {
+		if !e.phone() { // a phone's first screen names no folders
+			e.echo("% Loading commands from " + e.named(std) + ".")
+		}
+		if err := e.in.LoadFile(e.named(std)); err != nil {
 			e.echo("% " + err.Error())
 		}
 	}
@@ -445,7 +416,7 @@ func (e *Engine) cmdFetchLibs(args string) {
 		case needKnown(a):
 			named = append(named, needFor(a))
 		default:
-			e.echo("% Usage: /fetch_libs [--all | <library>...]  (no library: what the client needs to start, tf-lib and cairn-tf)")
+			e.echo("% Usage: /fetch_libs [--all | <library>...]  (no library: what the client needs to start, cairn-gtf and help)")
 			return
 		}
 	}
@@ -475,7 +446,6 @@ func (e *Engine) cmdFetchLibs(args string) {
 		case len(done) == 0:
 			e.echo("% Every library is installed.")
 		}
-		e.useNewLibraries()
 		e.afterTask()
 	})
 }

@@ -12,16 +12,16 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Dialer opens a connection to a world (wpmu's dialer: every address of the host, raced as RFC 8305
 // says).
 type Dialer interface {
-	Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error)
+	Dial(ctx context.Context, w tfe.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error)
 }
 
 // DialTrace receives the connection's progress; every field is optional.
@@ -109,7 +109,7 @@ type NetDialer struct{}
 // macOS resolves it to ::1 first. Each attempt is TinyFugue's "Trying to connect", each one that
 // fails before the last its ICONFAIL, and the last failure the error. A TLS world handshakes with
 // its host name (SNI, verification, pins), never the address.
-func (NetDialer) Dial(ctx context.Context, w gtfparser.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error) {
+func (NetDialer) Dial(ctx context.Context, w tfe.WorldInfo, env *telnet.Env, tr *DialTrace) (*gnet.Conn, error) {
 	var tp gnet.Transport = gnet.TCP{Timeout: 15 * time.Second}
 	if w.SSL {
 		ck := &certpin.Check{Mode: certpin.ModeVerify, Host: w.Host}
@@ -179,7 +179,7 @@ func (a *attempts) flush() {
 }
 
 // dialError is err as TinyFugue reports it.
-func (a *attempts) dialError(w gtfparser.WorldInfo, err error) *DialError {
+func (a *attempts) dialError(w tfe.WorldInfo, err error) *DialError {
 	if de, ok := errors.AsType[*net.DNSError](err); ok {
 		return &DialError{Lookup: true, Why: lookupWhy(de)}
 	}

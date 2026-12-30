@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func histEngine(t *testing.T, dir string, o func(*Options)) (*Engine, *recorder) {
@@ -198,8 +198,8 @@ func TestHistoryNoMergeForSharedAddress(t *testing.T) {
 	dir := t.TempDir()
 	writeHist(t, dir, historyFile("h-localhost:4201"), `{"id":0,"ts":1000,"text":"a"}`)
 	e, _ := histEngine(t, dir, func(o *Options) {
-		o.Worlds = func() []gtfparser.WorldInfo {
-			return []gtfparser.WorldInfo{{Name: "one", Host: "localhost", Port: "4201"}, {Name: "two", Host: "localhost", Port: "4201"}}
+		o.Worlds = func() []tfe.WorldInfo {
+			return []tfe.WorldInfo{{Name: "one", Host: "localhost", Port: "4201"}, {Name: "two", Host: "localhost", Port: "4201"}}
 		}
 	})
 	p, err := e.HistoryOf(HistoryRef{Host: "localhost", Port: 4201, WorldID: "abc"}, "", HistoryOpts{})

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // frontendHelp is the window's help folder, from this package.
@@ -118,7 +118,7 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 
 // commandNames is the interpreter's command table: every command a line starting with / can run,
 // builtins and the ones this client and the engine registered.
-func commandNames(t *testing.T, in *gtfparser.Interp) []string {
+func commandNames(t *testing.T, in *tfe.Interp) []string {
 	t.Helper()
 	out := in.CommandNames()
 	if len(out) < 150 {

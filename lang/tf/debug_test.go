@@ -4,6 +4,7 @@ package tf
 
 import (
 	"encoding/json"
+	"github.com/waypointmu/gtfparser2/engine"
 	"strings"
 	"sync"
 	"testing"
@@ -97,8 +98,9 @@ func TestTFLogpointsAndBreakpoints(t *testing.T) {
 	call(t, ss, "Debugger.setBreakpoint", map[string]any{"location": map[string]any{"script": "tf:macro/heal", "row": row}, "logMessage": "n is %n, args %*", "condition": "n > 2"})
 	call(t, ss, "Debugger.setBreakpoint", map[string]any{"tfCommand": map[string]any{"name": "/return"}})
 	call(t, ss, "Debugger.setBreakpoint", map[string]any{"tfMacro": map[string]any{"name": "heal"}, "hitCondition": "2"})
-	in.Exec("/heal 1")
-	in.Exec("/heal 5")
+	// direct calls of the engine cannot be held, only queued ones (app/engine's test holds those)
+	in.Engine().Exec("/heal 1", engine.Source{})
+	in.Engine().Exec("/heal 5", engine.Source{})
 	var lps []debug.LogpointParams
 	for _, raw := range c.events("Debugger.logpoint") {
 		var p debug.LogpointParams

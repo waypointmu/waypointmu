@@ -20,11 +20,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/statetree"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 const (
@@ -91,8 +91,8 @@ func pfDirect(t *testing.T, saved bool) *pfWorld {
 }
 
 func pfSaveRecord(e *Engine, w *pfWorld) {
-	e.o.Worlds = func() []gtfparser.WorldInfo {
-		return []gtfparser.WorldInfo{{Name: pfName, Host: w.host, Port: strconv.Itoa(w.port), ID: pfSaved}}
+	e.o.Worlds = func() []tfe.WorldInfo {
+		return []tfe.WorldInfo{{Name: pfName, Host: w.host, Port: strconv.Itoa(w.port), ID: pfSaved}}
 	}
 	// what the desktop's SavedWorldID does: the saved world of a name, else of an address
 	e.o.SavedWorldID = func(name, host string, port int) string {

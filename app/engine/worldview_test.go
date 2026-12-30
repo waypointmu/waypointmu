@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // holderLink is an AttachedLink that also says whose relay it is (the holder id and pinned
@@ -165,8 +165,8 @@ func TestWorldIDOfARelayWorld(t *testing.T) {
 // own record id is only a transport attribute.
 func TestWorldsMergesASavedWorldHeldByARelay(t *testing.T) {
 	e, _ := newEngine(t)
-	e.o.Worlds = func() []gtfparser.WorldInfo {
-		return []gtfparser.WorldInfo{{Name: "MyTrek", Host: "a.example", Port: "4201", ID: "w_mine"}}
+	e.o.Worlds = func() []tfe.WorldInfo {
+		return []tfe.WorldInfo{{Name: "MyTrek", Host: "a.example", Port: "4201", ID: "w_mine"}}
 	}
 	e.SetWorldRecords(pfRecords{refs: []js.WorldRef{{Name: "MyTrek", ID: "w_mine", Host: "a.example", Port: 4201}}})
 	r := e.AttachedRunner("home", func(id string) string { return "@home/" + id })

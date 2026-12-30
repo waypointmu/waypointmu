@@ -5,8 +5,8 @@ package tf
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // /package, /mudletrepo and /extensions are not TinyFugue commands; both WaypointMU clients add
@@ -30,49 +30,49 @@ type Extensioner interface {
 	ExtensionsCommand(world, args string)
 }
 
-func (h *Host) attachPackages(in *gtfparser.Interp) {
+func (h *Host) attachPackages(in *tfe.Interp) {
 	if p, ok := h.c.(Packager); ok {
-		pkgCmd := func(in *gtfparser.Interp, args string) gtfparser.Value {
+		pkgCmd := func(in *tfe.Interp, args string) tfe.Value {
 			c := p.Packages()
 			if c == nil {
 				in.Echo("% /package: packages are not available in this client")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			if mpkg.NeedsPlayer(args) && !PlayerTyped(h.c, args, "package", "pkg") {
 				in.Echo(mpkg.NotTyped)
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			c.Package(h.commandWorld(), args)
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		in.RegisterCommand("package", pkgCmd)
 		in.RegisterCommand("pkg", pkgCmd) // 06's spelling (docs/design/25 6.1)
-		in.RegisterCommand("mudletrepo", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		in.RegisterCommand("mudletrepo", func(in *tfe.Interp, args string) tfe.Value {
 			c := p.Packages()
 			if c == nil {
 				in.Echo("% /mudletrepo: packages are not available in this client")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			if mpkg.NeedsPlayerRepo(args) && !PlayerTyped(h.c, args, "mudletrepo") {
 				in.Echo(mpkg.NotTyped)
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			world := h.commandWorld()
 			if b, ok := h.c.(RepoBrowser); ok && strings.TrimSpace(args) == "" && b.OpenMudletRepo(world) {
-				return gtfparser.Int(1)
+				return tfe.Int(1)
 			}
 			c.MudletRepo(world, args)
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		})
 	}
 	if e, ok := h.c.(Extensioner); ok {
-		in.RegisterCommand("extensions", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		in.RegisterCommand("extensions", func(in *tfe.Interp, args string) tfe.Value {
 			if mpkg.NeedsPlayerExtensions(args) && !PlayerTyped(h.c, args, "extensions") {
 				in.Echo(mpkg.NotTyped)
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			e.ExtensionsCommand(h.commandWorld(), strings.TrimSpace(args))
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		})
 	}
 }

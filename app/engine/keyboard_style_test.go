@@ -3,7 +3,6 @@
 package engine
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,7 +19,7 @@ func libsRepo(t *testing.T) string {
 		"../../../../waypointmu-libs",
 		"../../../squat/waypointmu-libs",
 	} {
-		if p != "" && fileExists(filepath.Join(p, "cairn-tf", "files", "cairn-kbstyle.tf")) {
+		if p != "" && fileExists(filepath.Join(p, "cairn-gtf", "files", "cairn-kbstyle.tf")) {
 			return p
 		}
 	}
@@ -28,16 +27,16 @@ func libsRepo(t *testing.T) string {
 	return ""
 }
 
-// startKeyboard boots the client with the real cairn-tf and tf-lib files of a libs checkout and reports the bound keys.
-func startKeyboard(t *testing.T, pre string) (*Engine, *recorder) {
+// startKeyboard boots the client with the real cairn-gtf files of a libs checkout and reports the bound keys.
+func startKeyboard(t *testing.T, goos string) (*Engine, *recorder) {
 	t.Helper()
 	libs := libsRepo(t)
 	dev := t.TempDir()
-	dst := filepath.Join(dev, "cairn-tf")
+	dst := filepath.Join(dev, "cairn-gtf")
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	src := filepath.Join(libs, "cairn-tf", "files")
+	src := filepath.Join(libs, "cairn-gtf", "files")
 	ents, _ := os.ReadDir(src)
 	for _, f := range ents {
 		b, _ := os.ReadFile(filepath.Join(src, f.Name()))
@@ -46,30 +45,17 @@ func startKeyboard(t *testing.T, pre string) (*Engine, *recorder) {
 		}
 	}
 	t.Setenv("WPMU_SCRIPTLIBS", dev)
-	t.Setenv("TFLIBDIR", filepath.Join(libs, "tf-lib", "files"))
 	home := t.TempDir()
-	if strings.HasPrefix(pre, "old:HOME=") { // the engine sets HOME to the home it is given
-		home = filepath.Join(home, pre[len("old:HOME="):])
-		_ = os.MkdirAll(home, 0o755)
+	// %gtf_os is the platform's, fixed when the engine is made
+	was := platformOS
+	t.Cleanup(func() { platformOS = was })
+	if goos != "" {
+		platformOS = goos
 	}
 	r := &recorder{}
-	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: filepath.Join(home, ".wpmu"), NoRC: true, TFLib: filepath.Join(libs, "tf-lib", "files"), HTTP: offlineHTTP()})
+	e, err := New(Options{Emit: r, Version: "test", Home: home, DataDir: filepath.Join(home, ".wpmu"), NoRC: true, HTTP: offlineHTTP()})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if pre == "old" { // an engine without %wpmu_os: the file reads the environment
-		_ = e.Do(func() { e.in.SetVar("wpmu_os", ""); e.in.SetVar("OS", "") })
-	} else if strings.HasPrefix(pre, "old:") {
-		kv := strings.SplitN(pre[4:], "=", 2)
-		_ = e.Do(func() {
-			e.in.SetVar("wpmu_os", "")
-			e.in.SetVar("OS", "")
-			if kv[0] == "OS" {
-				e.in.SetVar("OS", kv[1])
-			}
-		})
-	} else if pre != "" {
-		_ = e.Do(func() { e.in.SetVar("wpmu_os", pre) })
 	}
 	e.Start()
 	t.Cleanup(e.Close)
@@ -83,8 +69,12 @@ func startKeyboard(t *testing.T, pre string) (*Engine, *recorder) {
 			break
 		}
 	}
+	// The app edits its own input line (SEAM-APP-77), so the library binds no editing key unless the
+	// person asks for them: the styles are about those keys.
+	e.Exec("", "/defaultkeys on")
+	e.Exec("", "/kbstyle_apply")
 	if len(e.KeyBindings()) == 0 {
-		t.Fatalf("nothing is bound: tf-lib did not load (%v)", r.named("echo"))
+		t.Fatalf("nothing is bound: the library did not load (%v)", r.named("echo"))
 	}
 	return e, r
 }
@@ -167,33 +157,10 @@ func TestKeyboardStyleWebBindsNoCtrlLetters(t *testing.T) {
 	}
 }
 
-// An engine older than 0.4.9 has no %wpmu_os: Windows and Mac are told apart by the environment, and when it
-// says nothing the stock bindings stay and nothing errors.
-func TestKeyboardStyleOldEngine(t *testing.T) {
-	for _, c := range []struct {
-		pre, profile string
-		aFree        bool
-	}{
-		{"old:OS=Windows_NT", "pc", true}, {"old:HOME=/Users/x", "mac", false}, {"old:HOME=/home/x", "pc", true}, {"old", "tf", false},
-	} {
-		e, r := startKeyboard(t, c.pre)
-		var profile string
-		_ = e.Do(func() { profile = e.in.Var("keyboard_profile") })
-		if profile != c.profile || boundKeys(e)["\x01"] == c.aFree {
-			t.Fatalf("%s: profile %q, ^A bound %v", c.pre, profile, boundKeys(e)["\x01"])
-		}
-		for _, l := range r.named("echo") {
-			if strings.Contains(strings.ToLower(fmt.Sprint(l)), "error") {
-				t.Fatalf("%s: %s", c.pre, l)
-			}
-		}
-	}
-}
-
 // The client starts without a single error or warning line in every style: /unbind of a key tf-lib does not bind
 // (^W, ^Y in some versions) printed "UNBIND: No binding for ^Y" at every start on Windows.
 func TestKeyboardStyleStartsSilent(t *testing.T) {
-	for _, pre := range []string{"windows", "darwin", "linux", "js", "old:OS=Windows_NT", "old"} {
+	for _, pre := range []string{"windows", "darwin", "linux", "js"} {
 		t.Run(pre, func(t *testing.T) {
 			e, r := startKeyboard(t, pre)
 			for _, style := range []string{"pc", "mac", "tf", "web", "auto"} {

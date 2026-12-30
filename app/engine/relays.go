@@ -9,8 +9,8 @@ package engine
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // ConnectSettings are where new worlds open: Via is "" (this computer) or a relay's id; LastRelay
@@ -58,7 +58,7 @@ var devtoolsPanels = map[string]string{"": "", "console": "console", "net": "net
 // focus in), /devtools close closes it, record and export work on the recording; eval and the
 // debugger's verbs open the console or Sources, where they are typed. The window carries it out
 // (the "devtools-cmd" event).
-func (e *Engine) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (e *Engine) cmdDevtools(_ *tfe.Interp, args string) tfe.Value {
 	args = strings.TrimSpace(args)
 	focus := false
 	if a, ok := strings.CutPrefix(args, "-f"); ok && (a == "" || a[0] == ' ') {
@@ -66,9 +66,9 @@ func (e *Engine) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	verb, rest, _ := strings.Cut(args, " ")
 	verb, rest = strings.ToLower(verb), strings.TrimSpace(rest)
-	open := func(panel string) gtfparser.Value {
+	open := func(panel string) tfe.Value {
 		e.emitOnce("", "devtools-cmd", map[string]any{"op": "open", "panel": panel, "focus": focus})
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if p, ok := devtoolsPanels[verb]; ok {
 		return open(p)
@@ -76,10 +76,10 @@ func (e *Engine) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 	switch verb {
 	case "close", "off":
 		e.emitOnce("", "devtools-cmd", map[string]any{"op": "close"})
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "toggle":
 		e.emitOnce("", "devtools-cmd", map[string]any{"op": "toggle"})
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "record":
 		switch strings.ToLower(rest) {
 		case "on":
@@ -96,9 +96,9 @@ func (e *Engine) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 			e.echo("% devtools: record is " + state + ".")
 		default:
 			e.echo("% usage: /devtools record on|off")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "eval":
 		e.echo("% devtools: type it in the Developer Tools console, opened now.")
 		return open("console")
@@ -107,5 +107,5 @@ func (e *Engine) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return open("sources")
 	}
 	e.echo("% usage: /devtools [-f] [console|net|events|elements|sources|storage|perf], /devtools close, /devtools record on|off")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }

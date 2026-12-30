@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/net/route"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The kinds of endpoint (net/route).
@@ -59,7 +59,7 @@ func (e *Engine) SetConnectionSaver(f func(ConnectionNote) (bool, error)) {
 	_ = e.Do(func() { e.saveConn = f })
 }
 
-func (e *Engine) route(w gtfparser.WorldInfo) (Route, bool) {
+func (e *Engine) route(w tfe.WorldInfo) (Route, bool) {
 	r, ok := e.routes[w.Name]
 	return r, ok && strings.EqualFold(r.Host, w.Host) && strconv.Itoa(r.Port) == w.Port
 }
@@ -68,7 +68,7 @@ func (e *Engine) route(w gtfparser.WorldInfo) (Route, bool) {
 var detectLoopback = false
 
 // plan is the route a connection to w takes (route.Plan).
-func (e *Engine) plan(w gtfparser.WorldInfo) (Route, bool, bool) {
+func (e *Engine) plan(w tfe.WorldInfo) (Route, bool, bool) {
 	r, ok := e.route(w)
 	return route.Plan(r, ok, w.Temp, w.SSL, w.Host, detectLoopback || !route.Loopback(w.Host))
 }
@@ -179,7 +179,7 @@ func (e *Engine) offeredTLS(s *session, value string) {
 }
 
 // dialRoute tries a route's endpoints in turn. On the loop.
-func (e *Engine) dialRoute(s *session, w gtfparser.WorldInfo, r Route, base DialTrace, newEnv func() *telnet.Env) bool {
+func (e *Engine) dialRoute(s *session, w tfe.WorldInfo, r Route, base DialTrace, newEnv func() *telnet.Env) bool {
 	port, _ := strconv.Atoi(w.Port)
 	password := w.Password != "" || !s.opts.NoLogin && w.Character != "" && s.login != ""
 	list, held := route.Candidates(r, w.Host, port, password)
@@ -188,7 +188,7 @@ func (e *Engine) dialRoute(s *session, w gtfparser.WorldInfo, r Route, base Dial
 	}
 	type try struct {
 		p  Endpoint
-		w  gtfparser.WorldInfo
+		w  tfe.WorldInfo
 		tr DialTrace
 	}
 	var tries []try

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -27,7 +28,7 @@ type LibEntry struct {
 	Range     string `json:"range"`   // the versions this client works with
 	Version   string `json:"version"` // installed ("" unknown or not installed)
 	Dir       string `json:"dir"`     // where it is loaded from
-	Source    string `json:"source"`  // ~/.wpmu/libs, $TFLIBDIR, $WPMU_SCRIPTLIBS, development folder
+	Source    string `json:"source"`  // ~/.wpmu/libs, $WPMU_SCRIPTLIBS, development folder
 	Signed    bool   `json:"signed"`  // a registry-signed release recorded in libs.lock
 	Installed bool   `json:"installed"`
 	Latest    string `json:"latest,omitempty"` // the registry's newest release in Range (after a check)
@@ -45,19 +46,10 @@ func (e *Engine) libEntries() []LibEntry {
 	var out []LibEntry
 	for _, n := range e.needs() {
 		le := LibEntry{ID: n.ID, Range: n.Range}
-		var dir string
-		var ok bool
-		switch {
-		case n.ID == "tf-lib" && e.libDir != "":
-			dir, ok = e.libDir, true
-		default:
-			dir, ok = e.scriptLibAny(n.ID)
-		}
+		dir, ok := e.scriptLibAny(n.ID)
 		if ok {
 			le.Installed, le.Dir = true, dir
 			switch {
-			case n.ID == "tf-lib" && os.Getenv("TFLIBDIR") != "" && sameDir(dir, os.Getenv("TFLIBDIR")):
-				le.Source = "$TFLIBDIR"
 			case e.extSwitches().Dev(n.ID) != "" && sameDir(dir, e.extSwitches().Dev(n.ID)):
 				le.Source = "development folder"
 			case scl != "" && strings.HasPrefix(dir, scl):
@@ -77,7 +69,7 @@ func (e *Engine) libEntries() []LibEntry {
 	return out
 }
 
-// scriptLibAny is scriptLib for any library (tf-lib and mudlet-lua have no <id>.js).
+// scriptLibAny is scriptLib for any library (cairn-gtf and mudlet-lua have no <id>.js).
 func (e *Engine) scriptLibAny(id string) (string, bool) {
 	if d, ok := e.devLib(id); ok {
 		return d, true
@@ -152,7 +144,7 @@ func (e *Engine) CheckLibraryUpdates() ([]LibEntry, error) {
 }
 
 // UpdateLibraries installs the newer releases CheckLibraryUpdates finds (and any library not
-// installed), then uses them: extensions are reloaded where they run; a new tf-lib is used at the
+// installed), then uses them: extensions are reloaded where they run; a new cairn-gtf is used at the
 // next start. Not on the loop; one line per library.
 func (e *Engine) UpdateLibraries() ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -178,8 +170,8 @@ func (e *Engine) UpdateLibraries() ([]string, error) {
 			return done, fmt.Errorf("%s: %w", le.ID, err)
 		}
 		done = append(done, fmt.Sprintf("Installed %s %s in %s", f.ID, f.Version, f.Dir))
-		if le.ID == "tf-lib" && le.Installed {
-			done = append(done, "The new tf-lib is used at the next start")
+		if le.ID == boot.LibID && le.Installed {
+			done = append(done, "The new cairn-gtf is used at the next start")
 		}
 		reload = append(reload, le.ID)
 	}
@@ -190,7 +182,6 @@ func (e *Engine) UpdateLibraries() ([]string, error) {
 		for _, d := range done {
 			e.echo("% " + d + ".")
 		}
-		e.useNewLibraries()
 		for _, id := range reload {
 			_ = extHost{e}.ReloadExtension("", id) // an error for an id this client does not start: nothing to reload
 		}
