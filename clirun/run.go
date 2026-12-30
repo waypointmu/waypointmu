@@ -409,7 +409,7 @@ func RunFile(e Env, args []string) int {
 	case ".lua":
 		lang = "lua"
 	case ".tf", ".tfrc":
-		return e.fail(ExitUsage, "%s: TinyFugue scripts have no entry point to run from the shell yet (use wpmu -f<file>)", rest[0])
+		return e.fail(ExitUsage, "%s: TfScript scripts have no entry point to run from the shell yet (use wpmu -f<file>)", rest[0])
 	default:
 		return e.fail(ExitUsage, "%s: cannot tell the language from %q (.js, .lua)", rest[0], ext)
 	}

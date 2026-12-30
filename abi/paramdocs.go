@@ -30,7 +30,7 @@ var paramGlossary = map[string]paramText{
 	"changes":    {"unknown[]", "The changes, applied together as one batch."},
 	"chord":      {"string", "The key chord, for example Ctrl+Shift+K or F5."},
 	"cmds":       {"string[]", "The commands to send; their output is read quietly."},
-	"code":       {"string", "One line of TinyFugue."},
+	"code":       {"string", "One line of TfScript."},
 	"colour":     {"string", "A colour: a name, #rrggbb or a theme role."},
 	"commands":   {"unknown[]", "The path commands (move, line, curve, close) as the path grammar spells them."},
 	"create":     {"boolean", "Create the elements the layout names that do not exist yet."},

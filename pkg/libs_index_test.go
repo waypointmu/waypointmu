@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -151,5 +152,34 @@ func TestInstallSignedBothEditors(t *testing.T) {
 	gone, err := l.Retire("object-editor-client", "offline-editor-client")
 	if err != nil || len(gone) != 2 {
 		t.Fatalf("%v %v", gone, err)
+	}
+}
+
+// A withheld library is not installed from an archive or asked of the registry, and nor is a
+// package installed for it by its package id.
+func TestWithheldIsNotInstalled(t *testing.T) {
+	repo := stdtest.New(t)
+	tf := repo.Archive(`{"format":1,"id":"c/waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"}],
+		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"5.0.8"}]}`, map[string]string{"stdlib.tf": "/def v = 1\n"})
+	home := t.TempDir()
+	l := &Libs{Home: home, Repo: &Repository{Roots: []gmcpkg.Object{repo.Root}}, Withheld: []string{"tf-lib"}}
+	if got, err := l.InstallSigned([][]byte{tf}); err != nil || len(got) != 0 {
+		t.Fatalf("signed: %v %v", got, err)
+	}
+	if got, err := l.InstallShipped(t.Context(), [][]byte{tf}); err != nil || len(got) != 0 {
+		t.Fatalf("shipped: %v %v", got, err)
+	}
+	if _, err := l.Resolve(t.Context(), []Need{{ID: "tf-lib", Range: "*"}}); !errors.Is(err, ErrWithheld) {
+		t.Fatalf("resolve: %v", err)
+	}
+	if _, err := l.Install(t.Context(), Missing{Need: Need{ID: "tf-lib", Range: "*"}}); !errors.Is(err, ErrWithheld) {
+		t.Fatalf("install: %v", err)
+	}
+	if !IsWithheld(l.Withheld, "c/waypointmu/TF-lib") || IsWithheld(l.Withheld, "cairn-tf") {
+		t.Fatal("names")
+	}
+	if _, err := os.Stat(filepath.Join(home, "pkgs", "tf-lib")); !os.IsNotExist(err) {
+		t.Fatal("put there")
 	}
 }

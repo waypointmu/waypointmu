@@ -70,6 +70,8 @@ type Asker interface {
 
 // Options configure a Manager.
 type Options struct {
+	// Withheld are libraries (names) this program never installs, by any route (pkg.ErrWithheld).
+	Withheld []string
 	// Local says where a file or folder named for an install or a link really is, or refuses it
 	// (phones: only the player's own files and the engine's). Nil: any file of the computer.
 	Local func(name string) (string, error)

@@ -305,7 +305,7 @@ func init() {
 			}},
 		&Entry{Path: "tf.eval", Kind: Sync, Params: []Param{{Name: "code", Type: "string"}}, Result: "", Effects: true,
 			PermDoc: "the player's own scripts only",
-			Doc:     "Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.",
+			Doc:     "Runs one line of TfScript as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				if !c.PlayerScript() {
 					return nil, WrapPermission("tf.eval is only for the player's own scripts")

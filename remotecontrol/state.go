@@ -34,7 +34,7 @@ type stateIn struct {
 }
 
 type varsIn struct {
-	Scope string `json:"scope,omitempty" jsonschema:"tf (TinyFugue globals) or settings (a world's /worldset values); empty: say which scopes there are"`
+	Scope string `json:"scope,omitempty" jsonschema:"tf (TfScript globals) or settings (a world's /worldset values); empty: say which scopes there are"`
 	World string `json:"world,omitempty" jsonschema:"for settings: the world"`
 	Name  string `json:"name,omitempty" jsonschema:"one variable; empty: all of the scope"`
 }
@@ -107,7 +107,7 @@ func (s *Server) addState(srv *mcp.Server) {
 			}
 			return jsonResult(map[string]any{"world": in.World, "windows": w.Value, "slots": sl.Value})
 		})
-	add(s, srv, "vars", "Variables of the engine: scope tf (TinyFugue globals) or settings (a world's /worldset values), all or one by name. Names that look like secrets are hidden.", false,
+	add(s, srv, "vars", "Variables of the engine: scope tf (TfScript globals) or settings (a world's /worldset values), all or one by name. Names that look like secrets are hidden.", false,
 		func(_ context.Context, in varsIn) (*mcp.CallToolResult, error) {
 			switch in.Scope {
 			case "":
@@ -138,7 +138,7 @@ func (s *Server) addState(srv *mcp.Server) {
 			}
 			return nil, fmt.Errorf("scope is tf or settings, not %q", in.Scope)
 		})
-	add(s, srv, "vars_set", "Set a TinyFugue global or a world setting by the player's own authority.", true,
+	add(s, srv, "vars_set", "Set a TfScript global or a world setting by the player's own authority.", true,
 		func(_ context.Context, in varSetIn) (*mcp.CallToolResult, error) {
 			vs, ok := s.cfg.Host.(VarSetter)
 			if !ok {

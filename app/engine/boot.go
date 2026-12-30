@@ -89,8 +89,8 @@ func (h bootHost) Step(name string) { h.e.bootStep(name) }
 func (e *Engine) newBoot() {
 	e.boot = boot.New(e.in, boot.Config{
 		Front:       "gui",
-		Needs:       libNeeds, // the on-demand ones are pkg.Need.OnDemand: never offered at start
-		Source:      newLibs(e.data, e.o.Version),
+		Needs:       e.needs(), // the on-demand ones are pkg.Need.OnDemand: never offered at start
+		Source:      e.libStore(),
 		Ledger:      e.ledger(),
 		Interactive: true,
 		Mode:        e.o.Mode,
@@ -99,7 +99,7 @@ func (e *Engine) newBoot() {
 		Now:         e.o.Now,
 		Diag:        e.o.Diag,
 		CairnSearch: func(dir string) []string {
-			l := newLibs(e.data, e.o.Version)
+			l := e.libStore()
 			if f, ok := l.Find(pkg.Need{ID: boot.LibID, Range: "*"}); ok && f.Dir == dir {
 				return l.SearchDirs(boot.LibID, f)
 			}

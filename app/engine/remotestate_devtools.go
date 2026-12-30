@@ -41,7 +41,7 @@ func (e *Engine) clean(s string) string {
 }
 
 func (e *Engine) registerDevtoolsState(r *statetree.Registry) {
-	r.Register("worlds/*/scripts/tf", "the TinyFugue macros in force for the world (triggers, hooks, keys, aliases) with how often each ran and their shots left", func(c *statetree.Call) (any, error) {
+	r.Register("worlds/*/scripts/tf", "the TfScript macros in force for the world (triggers, hooks, keys, aliases) with how often each ran and their shots left", func(c *statetree.Call) (any, error) {
 		return onLoop(e, func() any {
 			w := e.activationKey(c.Param(0))
 			rows := []map[string]any{}

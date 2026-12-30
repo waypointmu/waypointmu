@@ -153,7 +153,7 @@ func (h *Host) Reconnect(world string) error {
 		return errors.New(world + " has no address to connect to")
 	}
 	if !isDefined && !h.in.DefineWorld(w) {
-		return errors.New("TinyFugue refused the world definition for " + world)
+		return errors.New("TfScript refused the world definition for " + world)
 	}
 	o.Quiet, o.Background, o.Foreground = false, false, true
 	if w.SSL {

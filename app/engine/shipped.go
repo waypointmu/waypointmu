@@ -50,7 +50,7 @@ func (e *Engine) seedShippedLibs() {
 	archives = mpkg.OrderShipped(archives) // a library after the libraries it needs
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	if e.o.Managed != nil {
 		l.Managed = func(name string) bool { return e.IsManaged(name) }
 	}

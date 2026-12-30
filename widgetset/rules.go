@@ -142,7 +142,7 @@ func gameLabel(v string) string {
 	if _, ok := session.GameKindOf(v); ok {
 		return session.GameTypeName(v)
 	}
-	return "TinyFugue " + v
+	return "TfScript " + v
 }
 
 // familyNames are what the families are called to a player.
@@ -856,7 +856,7 @@ func Choices() []Choice {
 		out = append(out, Choice{Value: k.Type, Label: k.Name, Short: k.Name, Group: "kind", Family: k.Family})
 	}
 	for _, t := range tfTypes {
-		out = append(out, Choice{Value: t, Label: "TinyFugue world type " + t, Short: "TinyFugue " + t, Group: "tf"})
+		out = append(out, Choice{Value: t, Label: "TfScript world type " + t, Short: "TfScript " + t, Group: "tf"})
 	}
 	return out
 }

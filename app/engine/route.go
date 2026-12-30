@@ -219,7 +219,18 @@ func (e *Engine) dialRoute(s *session, w gtfparser.WorldInfo, r Route, base Dial
 	s.cancel = cancel
 	go func() {
 		defer cancel()
+		said := map[string]bool{}
 		for i, x := range tries {
+			// after a silent guess (TLS, then plain at the same address) the player is not told
+			// again that the address is being tried
+			quiet := i > 0 && tries[i-1].p.Guess
+			try := x.tr.Try
+			x.tr.Try = func(a string) {
+				if try != nil && !(quiet && said[a]) {
+					try(a)
+				}
+				said[a] = true
+			}
 			limit := 20 * time.Second
 			if x.p.Guess {
 				limit = tlsSilence

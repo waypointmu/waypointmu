@@ -369,7 +369,7 @@ declare namespace wpmu {
 
   /** wpmu.widgets: the player's widgets (lang/js api_widgets.go). Needs ui:widgets. A world package acts on its own world; a client-level extension names the world (also ui:worlds) and alone may change rules. Rules only suggest: nothing is switched on or installed for the player. A widget is suggested when its "when" tree holds and its "never" tree does not; a positive exact-world condition in "when" wins over "never". */
   namespace widgets {
-      /** A condition: values are any-of. oob: message names (prefixes); game: kinds, families or TinyFugue
+      /** A condition: values are any-of. oob: message names (prefixes); game: kinds, families or TfScript
        * world types; world: world ids; text: text on ordinary lines (regex: values are patterns). */
       interface Condition { kind: "oob" | "game" | "world" | "text"; values: string[]; not?: boolean; regex?: boolean; labels?: string[] }
       /** A group: all (AND) or any (OR) of its items, optionally negated; up to 6 levels and 64 parts. */
@@ -386,7 +386,7 @@ declare namespace wpmu {
       list(opts?: { world?: string }): Widget[];
       rules: {
         /**
-         * The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.
+         * The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TfScript world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.
          * @param id The id of the thing the call is about (an item, a binding, a hint, a window).
          * Permission: ui:widgets.
          */
@@ -1563,8 +1563,8 @@ declare namespace wpmu {
     supports(name: string): string;
     tf: {
       /**
-       * Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
-       * @param code One line of TinyFugue.
+       * Runs one line of TfScript as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
+       * @param code One line of TfScript.
        * Permission: the player's own scripts only.
        */
       eval(code: string): void;

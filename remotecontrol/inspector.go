@@ -303,7 +303,7 @@ func (s *Server) addInspector(srv *mcp.Server) {
 		func(ctx context.Context, in abiCallIn) (*mcp.CallToolResult, error) { return s.abiCall(ctx, in, true) })
 	add(s, srv, "abi_call", "Call any wpmu.* entry in a world's console realm, which holds every capability (the player's own authority, no prompts): widgets, ui, pkg, store, var, gmcp, send ... Returns the value or the error. The owner's own machine; every call is logged with its arguments.", true,
 		func(ctx context.Context, in abiCallIn) (*mcp.CallToolResult, error) { return s.abiCall(ctx, in, false) })
-	add(s, srv, "eval", "Run Lua, JavaScript or a TinyFugue line in a world's console realm (as Developer Tools' console does) with every capability, and return the value or the error. Timeout 10 s (at most 30). The owner's own machine; every call is logged with its code.", true,
+	add(s, srv, "eval", "Run Lua, JavaScript or a TfScript line in a world's console realm (as Developer Tools' console does) with every capability, and return the value or the error. Timeout 10 s (at most 30). The owner's own machine; every call is logged with its code.", true,
 		func(ctx context.Context, in evalIn) (*mcp.CallToolResult, error) {
 			if in.Reset {
 				rs, ok := s.cfg.Host.(Resetter)

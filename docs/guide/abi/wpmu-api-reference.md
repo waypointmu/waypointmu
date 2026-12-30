@@ -208,7 +208,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `surface:text` | `surface, text, x, y` | none | same name | Fills text at x, y with the fill colour. |
 | sync | `surface:textWrapped` | `surface, text, x, y, maxWidth, lineHeight` | none | same name | Fills text wrapped to maxWidth, lines lineHeight apart. |
 | sync | `surface:translate` | `surface, x, y` | none | same name | Moves the origin by x, y. |
-| sync | `wpmu.tf.eval` | `code` | the player's own scripts only | same name | Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not. |
+| sync | `wpmu.tf.eval` | `code` | the player's own scripts only | same name | Runs one line of TfScript as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not. |
 | sync | `wpmu.theme.current` |  | ui:theme | same name | Returns the theme in effect for the caller's world (the regular theme for a client-level extension). |
 | async | `wpmu.theme.offer` | `id` | ui:theme (the player is asked) | same name | Asks the player to use a theme: a world package's for its world only, a client-level extension's as the regular theme. |
 | sync | `wpmu.theme.register` | `theme` | ui:theme | same name | Adds a colour theme to the player's list without applying it; registering the same id again replaces it. |
@@ -339,7 +339,7 @@ Globals in the golden: `setTimeout setInterval clearTimeout clearInterval queueM
 | sync | `url.parse` | `text` | none | same name | Splits a URL into its parts. |
 | sync | `wpmu.use` | `id` | none (the player is asked for a package that is not installed) | same name | Switches on a widget or an available package for the world. |
 | sync | `wpmu.widgets.list` | `opts` | ui:widgets (client-level: also ui:worlds) | same name | Lists the player's widgets in a world: [{id, name, package, builtIn, installed, on, onAll, rules}], rules being one plain sentence on when the widget is suggested. Options {world}: a world package acts on its own world only; a client-level extension names the world and also needs ui:worlds. Includes first-party widgets whose package is not installed (installed: false). |
-| sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
+| sync | `wpmu.widgets.rules.get` | `id` | ui:widgets | same name | The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"\|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TfScript world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never. |
 | sync | `wpmu.widgets.rules.set` | `id, rules` | ui:widgets (client-level extensions only) | same name | Replaces the widget's suggestion trees with {when, never} (checked: kinds, values, depth, size, patterns). It changes the widget for every world and only suggests: nothing is switched on or installed. Client-level extensions only. |
 | sync | `wpmu.widgets.set` | `world, id, on` | ui:widgets (client-level: also ui:worlds) | same name | Switches a widget on or off in a world (the widget's package must be installed; nothing is installed for you). A world package acts on its own world only; a client-level extension also needs ui:worlds. |
 | sync | `wpmu.world.control` | `world` | none | same name | Who controls the world's session now: {controller, mine} (the controller's label, and whether it is this client). |
@@ -1225,7 +1225,7 @@ json.encode({ b = 1, a = json.array({}) })
 
 ### `wpmu.tf.eval`
 
-- `code`: One line of TinyFugue.
+- `code`: One line of TfScript.
 
 ### `wpmu.theme.current`
 

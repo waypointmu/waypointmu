@@ -40,6 +40,7 @@ func (e *Engine) pkgManager() *mpkg.Manager {
 		DataDir:    data,
 		Local:      e.localFiles(data),
 		Managed:    e.managedHook(),
+		Withheld:   e.withheld(),
 		Perms:      func() *perm.Manager { return e.scr().pm },
 		MudletHome: e.mudletHome,
 		Loop:       e.loop,

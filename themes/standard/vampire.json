@@ -1,0 +1,40 @@
+{
+  "id": "vampire",
+  "name": "Vampire",
+  "kind": "dark",
+  "fg": "#eadbd8",
+  "bg": "#100608",
+  "cursor": "#ff2638",
+  "selection": "#5a0f17",
+  "link": "#ff7f87",
+  "ansi": [
+    "#24121a",
+    "#e02535",
+    "#7fa66a",
+    "#c99a4b",
+    "#7d86c8",
+    "#b765a0",
+    "#6fa3a0",
+    "#cdbcb9",
+    "#8a6e72",
+    "#ff5a63",
+    "#a8cf8c",
+    "#efc373",
+    "#a4adea",
+    "#e58cc8",
+    "#93cbc7",
+    "#faefec"
+  ],
+  "chrome": {
+    "panel": "#1b0a0e",
+    "panelAlt": "#290e14",
+    "border": "#5c1822",
+    "text": "#f0e0dd",
+    "textDim": "#b59296",
+    "accent": "#ff3b47",
+    "accentText": "#170204",
+    "danger": "#ff6b5e",
+    "warn": "#e3a84e",
+    "ok": "#8fbc77"
+  }
+}

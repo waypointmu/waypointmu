@@ -91,6 +91,9 @@ func (m *Manager) managedPlan(p stdPlan, op string) error {
 	if p.p == nil {
 		return nil
 	}
+	if err := m.withheld(p.p.Plan.Changes); err != nil {
+		return err
+	}
 	for _, c := range p.p.Plan.Changes {
 		// a package that needs a managed library and finds no installed record of it (a browser runs the app's own
 		// copy from the page) plans it as a new dependency: that is not a change to the managed package, the app's
@@ -100,6 +103,16 @@ func (m *Manager) managedPlan(p stdPlan, op string) error {
 		}
 		if err := m.managedErr(c.ID, op); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// withheld refuses a plan that brings in something this program never installs.
+func (m *Manager) withheld(changes []gmcpkg.Change) error {
+	for _, c := range changes {
+		if pkg.IsWithheld(m.o.Withheld, c.ID) {
+			return fmt.Errorf("%s: %w", c.ID, pkg.ErrWithheld)
 		}
 	}
 	return nil

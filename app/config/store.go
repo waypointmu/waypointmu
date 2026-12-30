@@ -757,6 +757,8 @@ func (s *Store) SaveWorld(w World) (World, error) {
 	}
 	t := tfWorld(w, w.Type, prev.Password)
 	t.SrcHost, t.NoProxy, t.Echo, t.Charset = prev.SrcHost, prev.NoProxy, prev.Echo, prev.Charset
+	// the link, the shown name, the game type and the -o options: a form has none of them
+	t.Link, t.Opts = prev.Link, maps.Clone(prev.Opts)
 	t.MFile = strings.TrimSpace(w.MacrosFile) // TF's macro file field: wpmu's /addworld file, the same world
 	s.tf[name] = t
 	s.cf.Worlds[name] = cloneWorlds([]World{w})[0]

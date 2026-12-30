@@ -24,6 +24,7 @@ import (
 	"github.com/waypointmu/waypointmu/ledger"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,6 +126,27 @@ func libProbe(id string) string {
 		return helpProbe
 	}
 	return id + ".js"
+}
+
+// withheld are the libraries this program never fetches, installs or loads: TinyFugue's library
+// is GPL, which a phone app cannot carry (docs/design/phones).
+func (e *Engine) withheld() []string {
+	if e.phone() {
+		return []string{"tf-lib"}
+	}
+	return nil
+}
+
+// needs are libNeeds without the withheld ones.
+func (e *Engine) needs() []pkg.Need {
+	return slices.DeleteFunc(slices.Clone(libNeeds), func(n pkg.Need) bool { return pkg.IsWithheld(e.withheld(), n.ID) })
+}
+
+// libStore is newLibs as this program installs into it.
+func (e *Engine) libStore() *pkg.Libs {
+	l := newLibs(e.data, e.o.Version)
+	l.Withheld = e.withheld()
+	return l
 }
 
 // newLibs is the library store in the data folder.
@@ -234,7 +256,7 @@ type LibStatus struct {
 // missingNeeds are the start needs with no installed version the client's range allows (an older
 // one still serves until the newer is downloaded): what the Libraries dialog offers. On-demand
 // libraries are offered when their feature needs them, or fetched by name with /fetch_libs.
-func (e *Engine) missingNeeds() []pkg.Need { return e.missingOf(startNeeds()) }
+func (e *Engine) missingNeeds() []pkg.Need { return e.missingOf(pkg.StartNeeds(e.needs())) }
 
 // missingOf are the needs with no installed version in range.
 func (e *Engine) missingOf(needs []pkg.Need) []pkg.Need {
@@ -251,7 +273,7 @@ func declinedFile(data string) string { return filepath.Join(data, "libs.decline
 
 // resolveMissing asks the registry for each missing library: one it does not carry is skipped.
 func (e *Engine) resolveMissing(ctx context.Context, needs []pkg.Need) ([]pkg.Missing, error) {
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	var miss []pkg.Missing
 	for _, n := range needs {
 		m, err := l.Resolve(ctx, []pkg.Need{n})
@@ -336,7 +358,7 @@ func (e *Engine) fetchMissing(ctx context.Context) ([]string, error) {
 
 // fetchNeeds downloads and installs needs (consent given: the dialog's Download, /fetch_libs).
 func (e *Engine) fetchNeeds(ctx context.Context, needs []pkg.Need) ([]string, error) {
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	miss, err := e.resolveMissing(ctx, needs)
 	if err != nil {
 		return nil, err
@@ -374,7 +396,10 @@ func (e *Engine) useNewLibraries() {
 // useTFLib makes dir TinyFugue's library folder. A person's own files of the library (~/.wpmu/lib/tf-lib/)
 // are looked for before the installed ones, file by file; %TFLIBDIR stays the installed library.
 func (e *Engine) useTFLib(dir string) {
-	l := newLibs(e.data, e.o.Version)
+	if pkg.IsWithheld(e.withheld(), "tf-lib") {
+		return // one that is on the device by some other way is not loaded either
+	}
+	l := e.libStore()
 	search := []string{dir}
 	if f, ok := l.Find(pkg.Need{ID: "tf-lib", Range: "*"}); ok && f.Dir == dir {
 		// the library's local.tf is the user's own, normally absent (stdlib.tf loads it): provide it
@@ -396,6 +421,9 @@ func (e *Engine) useTFLib(dir string) {
 }
 
 func (e *Engine) loadStdlib(dir string) {
+	if pkg.IsWithheld(e.withheld(), "tf-lib") {
+		return
+	}
 	std := filepath.Join(dir, "stdlib.tf")
 	if _, err := os.Stat(std); err == nil {
 		e.echo("% Loading commands from " + std + ".")
@@ -424,7 +452,7 @@ func (e *Engine) cmdFetchLibs(args string) {
 	needs := e.missingNeeds()
 	switch {
 	case all:
-		needs = e.missingOf(libNeeds)
+		needs = e.missingOf(e.needs())
 	case len(named) > 0:
 		needs = e.missingOf(named)
 	}

@@ -407,6 +407,9 @@ func (m *Manager) commitOffers(world, origin string, p *gmcpkg.Pending, offers [
 			m.progress(world, fmt.Sprintf("Installing %s %d/%d…", id, n, total))
 		}
 		run(m, func(ctx context.Context) (struct{}, error) {
+			if err := m.withheld(p.Plan.Changes); err != nil {
+				return struct{}{}, err
+			}
 			_, err := p.Commit(approve)
 			if err == nil && g != nil {
 				m.progress(world, "Checking packages…")

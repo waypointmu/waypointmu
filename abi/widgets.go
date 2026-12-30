@@ -92,7 +92,7 @@ func init() {
 			}},
 		&Entry{Path: "widgets.rules.get", Kind: Sync, Params: []Param{{Name: "id", Type: "string"}}, Result: "object", Needs: []string{"ui:widgets"}, Effects: false,
 			PermDoc: "ui:widgets",
-			Doc:     "The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: \"all\"|\"any\", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.",
+			Doc:     "The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: \"all\"|\"any\", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TfScript world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.",
 			Handler: func(c Ctx, a Args) (any, error) {
 				h, err := widgetsHost(c)
 				if err != nil {

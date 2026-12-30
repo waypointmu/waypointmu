@@ -166,7 +166,7 @@ func (e *Engine) registerState(r *statetree.Registry) {
 	r.Register("client/console/lines", "the console's lines (the client's own output), same query as a text area", func(c *statetree.Call) (any, error) {
 		return onLoop(e, func() any { return stateLinesOf(e.console, "console", c) })
 	})
-	r.Register("vars/tf", "TinyFugue global variables (the environment's are left out); secret-looking names are hidden", func(*statetree.Call) (any, error) {
+	r.Register("vars/tf", "TfScript global variables (the environment's are left out); secret-looking names are hidden", func(*statetree.Call) (any, error) {
 		return onLoop(e, func() any {
 			out := map[string]string{}
 			if g, ok := any(e.in).(interface{ Globals() map[string]string }); ok {
@@ -183,7 +183,7 @@ func (e *Engine) registerState(r *statetree.Registry) {
 			return out
 		})
 	})
-	r.Register("vars/tf/*", "one TinyFugue variable by name", func(c *statetree.Call) (any, error) {
+	r.Register("vars/tf/*", "one TfScript variable by name", func(c *statetree.Call) (any, error) {
 		name := c.Param(0)
 		if statetree.SecretName(name) {
 			return statetree.Hidden, nil

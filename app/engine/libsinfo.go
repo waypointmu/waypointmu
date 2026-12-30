@@ -43,7 +43,7 @@ func (e *Engine) libEntries() []LibEntry {
 	lock, _ := newLibs(e.data, "").Lock()
 	scl := pkg.Override(e.data, "WPMU_SCRIPTLIBS")
 	var out []LibEntry
-	for _, n := range libNeeds {
+	for _, n := range e.needs() {
 		le := LibEntry{ID: n.ID, Range: n.Range}
 		var dir string
 		var ok bool
@@ -101,10 +101,10 @@ func (e *Engine) latestReleases(ctx context.Context) (map[string]pkg.Missing, er
 	}
 	defer os.RemoveAll(tmp)
 	// a store with nothing installed resolves every need; the downloads cache stays the real one
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	l.Home = tmp
 	out := map[string]pkg.Missing{}
-	for _, n := range libNeeds {
+	for _, n := range e.needs() {
 		m, err := l.Resolve(ctx, []pkg.Need{n})
 		if err != nil {
 			if errors.Is(err, pkg.ErrNotFound) {
@@ -162,7 +162,7 @@ func (e *Engine) UpdateLibraries() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot reach the library registry: %w", err)
 	}
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	var done []string
 	var reload []string
 	for _, le := range ents {

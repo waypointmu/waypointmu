@@ -97,7 +97,7 @@ func Question(verb string, port int) (title, text string) {
 	}
 	if verb == "act" {
 		return "Allow remote control: FULL CONTROL (inspect and act)?",
-			fmt.Sprintf("%s can read your worlds' text and screens, send lines to your games, operate this client and run Lua, JavaScript and TinyFugue code in your worlds with every capability, %s, until you quit or type /remote off. Only allow it on your own computer.", who, where)
+			fmt.Sprintf("%s can read your worlds' text and screens, send lines to your games, operate this client and run Lua, JavaScript and TfScript code in your worlds with every capability, %s, until you quit or type /remote off. Only allow it on your own computer.", who, where)
 	}
 	return "Allow remote inspection?",
 		fmt.Sprintf("%s can read your worlds' text, screens and traffic (passwords are removed), %s, until you quit or type /remote off.", who, where)

@@ -76,6 +76,8 @@ type Libs struct {
 	// Managed says a library is part of the app (mpkg managed.go): InstallShipped then makes the copy that came
 	// with the program the one in Home, whether the one there is older or newer. nil: none is.
 	Managed func(name string) bool
+	// Withheld are libraries (names) that are never fetched or installed here (withheld.go).
+	Withheld []string
 
 	readOnly bool // a layer opened for reading: no migrating, no writing
 }
@@ -580,6 +582,11 @@ func (l *Libs) plan(ctx context.Context, g *gmcpkg.Manager, repo Repository, lis
 }
 
 func (l *Libs) plans(ctx context.Context, needs []Need) ([]Missing, []string, error) {
+	for _, n := range needs {
+		if IsWithheld(l.Withheld, n.ID) {
+			return nil, nil, fmt.Errorf("%s: %w", n.ID, ErrWithheld)
+		}
+	}
 	g, repo, err := l.open(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -658,6 +665,10 @@ func (l *Libs) Install(ctx context.Context, m Missing) (Found, error) {
 	}
 	var approve gmcpkg.Approval
 	for _, c := range m.plan.Plan.Changes {
+		// a library that needs a withheld one is not installed either
+		if IsWithheld(l.Withheld, c.ID) {
+			return Found{}, fmt.Errorf("%s: %w", c.ID, ErrWithheld)
+		}
 		approve.Run = append(approve.Run, c.ID)
 	}
 	if _, err := m.plan.Commit(approve); err != nil {
@@ -825,7 +836,7 @@ func (l *Libs) InstallSigned(archives [][]byte) ([]string, error) {
 			continue // not a package: nothing to say about it
 		}
 		id, ver := p.Manifest.ID, p.Manifest.Version
-		if !strings.HasPrefix(id, LibNamespace) {
+		if !strings.HasPrefix(id, LibNamespace) || IsWithheld(l.Withheld, id) {
 			continue
 		}
 		name := strings.TrimPrefix(id, LibNamespace)
@@ -866,7 +877,7 @@ func (l *Libs) InstallShipped(ctx context.Context, archives [][]byte) ([]string,
 		}
 		id, ver := p.Manifest.ID, p.Manifest.Version
 		name := strings.TrimPrefix(id, LibNamespace)
-		if !strings.HasPrefix(id, LibNamespace) {
+		if !strings.HasPrefix(id, LibNamespace) || IsWithheld(l.Withheld, id) {
 			continue
 		}
 		if e, ok := lf.Libs[name]; ok && gmcpkg.InRange(e.Version, ">="+ver) {

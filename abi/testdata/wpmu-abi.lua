@@ -1309,9 +1309,9 @@ function Surface:textWrapped(text, x, y, maxWidth, lineHeight) end
 ---@return string|nil error
 function Surface:translate(x, y) end
 
---- Runs one line of TinyFugue as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
+--- Runs one line of TfScript as if the player typed it in the world. TF can do anything the player can type, so only the player's own scripts may call it; packages and extensions may not.
 --- Permission: the player's own scripts only.
----@param code string One line of TinyFugue.
+---@param code string One line of TfScript.
 ---@return boolean|nil
 ---@return string|nil error
 function wpmu.tf.eval(code) end
@@ -2281,7 +2281,7 @@ function wpmu.use(id) end
 ---@return string|nil error
 function wpmu.widgets.list(opts) end
 
---- The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TinyFugue world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.
+--- The widget's two suggestion trees, {when, never} (each a node or null). A node is a group {op: "all"|"any", not?, items: [node]} (AND / OR, up to 6 levels and 64 parts) or a condition {kind, values: [any-of], not?, regex?} where kind is oob (GMCP or MSDP message names, as prefixes), game (game kinds, families or TfScript world types), world (world ids) or text (text on ordinary lines; regex: true for patterns). The widget is suggested when when holds and never does not; a positive exact-world condition in when wins over never.
 --- Permission: ui:widgets.
 ---@param id string The id of the thing the call is about (an item, a binding, a hint, a window).
 ---@return table|nil

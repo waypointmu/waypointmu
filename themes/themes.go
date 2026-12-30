@@ -110,7 +110,7 @@ const maxFiles = 512
 const DefaultID = "waypointmu"
 
 // standardIDs is the order the standard themes are listed in.
-var standardIDs = []string{"waypointmu", "dark", "light", "high-contrast", "dungeon", "sci-fi", "parchment", "cyberpunk", "deep-sea", "forest"}
+var standardIDs = []string{"waypointmu", "dark", "light", "high-contrast", "dungeon", "sci-fi", "parchment", "cyberpunk", "deep-sea", "forest", "vampire"}
 
 //go:embed standard/*.json
 var standardFS embed.FS

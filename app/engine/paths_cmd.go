@@ -17,7 +17,7 @@ import (
 func (e *Engine) PathsReport() string {
 	env := e.rcEnv()
 	env.Exe = exePathResolved()
-	return pkg.Report(env, newLibs(e.data, e.o.Version), paths.GUI, e.o.Version, libNeeds)
+	return pkg.Report(env, e.libStore(), paths.GUI, e.o.Version, libNeeds)
 }
 
 func (e *Engine) cmdPaths(string) {
@@ -52,7 +52,7 @@ func (e *Engine) cmdOverride(args string) {
 		e.echo("% Usage: /override <library>/<file>   (for example /override tf-lib/bind.tf)")
 		return
 	}
-	l := newLibs(e.data, e.o.Version)
+	l := e.libStore()
 	f, found := l.Find(needFor(id))
 	if !found {
 		e.echo("% override: the library " + id + " is not installed")

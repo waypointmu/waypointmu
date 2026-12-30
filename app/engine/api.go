@@ -93,7 +93,7 @@ func (e *Engine) Connect(w WorldSpec) (SessionInfo, error) {
 		}
 		if !e.defineWorld(gtfparser.WorldInfo{Name: name, Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
 			Character: w.Character, Password: w.Password, SSL: w.TLS, Charset: w.Charset}) {
-			err = errors.New("TinyFugue refused the world definition for " + name)
+			err = errors.New("TfScript refused the world definition for " + name)
 			return
 		}
 		e.pending[name] = w
