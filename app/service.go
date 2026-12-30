@@ -16,6 +16,7 @@ import (
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/media/picture"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Secrets keeps game passwords: the OS keychain on a desktop, the Keychain or Keystore on a phone.
@@ -280,10 +281,21 @@ func (s *Service) SaveWorld(w config.World) (config.World, error) {
 		}
 		return saved, err
 	}
+	s.defineWorld(saved) // /connect and /listworlds know it at once, not from the next start
 	s.ApplySettings()
 	s.eng.SetWorldGameType(saved.ID, saved.GameType) // a live connection follows the world's game type
 	s.eng.SetWorldType(newTF, saved.Type)            // a defined world follows its TF type
 	return saved, nil
+}
+
+// defineWorld gives the engine's TfScript a saved world, as the start does (engine.Options.Worlds).
+func (s *Service) defineWorld(w config.World) {
+	t := tfe.WorldInfo{Name: config.TFWorldName(w.Name), Type: w.Type, Host: w.Host, Port: strconv.Itoa(w.Port),
+		SSL: w.TLS, Password: s.cfg.FilePassword(w.ID), Charset: w.Encoding}
+	if w.Login != nil {
+		t.Character = w.Login.CharName
+	}
+	s.eng.DefineSavedWorld(t)
 }
 
 // RenameSession renames a tab's world, also while it is connected: a saved world is renamed with
@@ -327,6 +339,7 @@ func (s *Service) DeleteWorld(id string) error {
 	}
 	_ = s.sec.Delete(WorldKey(id))
 	if name != "" {
+		s.eng.ForgetSavedWorld(name)
 		s.eng.ForgetKeptWorld(name)
 	}
 	return nil

@@ -39,6 +39,25 @@ func (e *Engine) defineWorld(w tfe.WorldInfo) bool {
 	return true
 }
 
+// DefineSavedWorld defines a world the application saved, or brings its definition up to date:
+// unlike addworld(), a field that was cleared is cleared. What only TfScript set stays.
+func (e *Engine) DefineSavedWorld(w tfe.WorldInfo) {
+	_ = e.Do(func() {
+		if old, ok := e.in.World(w.Name); ok {
+			w.MFile, w.SrcHost, w.Link, w.Opts = old.MFile, old.SrcHost, old.Link, old.Opts
+		}
+		if w.Host != "" && w.Port != "" {
+			_, _ = e.in.PutWorld(w)
+		}
+	})
+}
+
+// ForgetSavedWorld removes the definition of a world the application deleted. A connected one
+// stays until the next start.
+func (e *Engine) ForgetSavedWorld(name string) {
+	_ = e.Do(func() { e.in.RemoveWorld(name) })
+}
+
 // encodingSetting is the encoding setting a TinyFugue world's charset field stands for. The field
 // holds %default_charset, exactly "UTF-8", for a world nobody gave a setting: that is automatic.
 // A setting that is UTF-8 on purpose is stored as "utf-8" (config.normalizeEncoding), so the two

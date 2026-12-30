@@ -346,14 +346,11 @@ func (s seams) Shell(_ engine.Context, command, dir string, env []string) ([]str
 			return nil, 0, err
 		}
 	}
-	name, flag := "/bin/sh", "-c"
 	switch runtime.GOOS {
 	case "js", "ios":
 		return nil, 0, engine.ErrUnsupported
-	case "windows":
-		name, flag = "cmd", "/C"
 	}
-	c := exec.Command(name, flag, command)
+	c := shellCommand(command)
 	c.Dir = dir
 	if len(env) > 0 {
 		c.Env = append(c.Environ(), env...)
