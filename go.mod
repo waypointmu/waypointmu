@@ -11,7 +11,7 @@ require (
 	github.com/waypointmu/gmcpkg v0.2.3
 	github.com/waypointmu/go-pcre v0.1.1
 	github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462
-	github.com/waypointmu/gtfparser2 v0.1.3-0.20261230193341-4adb349f5f59
+	github.com/waypointmu/gtfparser2 v0.1.3-0.20261230194638-8975f8bb8ad0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0
 	golang.org/x/net v0.65.0
