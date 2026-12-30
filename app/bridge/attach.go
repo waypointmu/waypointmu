@@ -121,7 +121,8 @@ func (b *Bridge) ownMethods(methods map[string]func(json.RawMessage) (any, error
 	}
 	route("input", send)
 	route("inputTyped", send)
-	route("inputText", send)
+	// what the input box holds, told as it is typed so scripts here can read it: never a line to send
+	route("inputText", nothing)
 	route("inputModes", nothing)
 	route("inputMode", send)
 	route("resize", func(id string, args json.RawMessage) (any, error) {
