@@ -475,8 +475,12 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Close closes the connection and waits for the reader to finish.
 func (c *Client) Close() error {
-	c.cancel()
+	// The close frame goes first: cancelling a read in progress drops the connection at once, and what
+	// was just written (an ack) can be lost with it. A peer that does not answer is dropped anyway.
+	drop := time.AfterFunc(time.Second, c.cancel)
 	_ = c.ws.Close(websocket.StatusNormalClosure, "bye")
+	drop.Stop()
+	c.cancel()
 	<-c.done
 	return nil
 }
