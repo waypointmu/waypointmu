@@ -114,6 +114,11 @@ func (m *Manager) stdConfig() (gmcpkg.Config, error) {
 		cfg.Accepts = []string{"world", "library", "extension", "skin", "doc/client-help", "doc/game-help",
 			"doc/package-help", "doc/how-to", "doc/tutorial"}
 	}
+	// A terminal client (NoScreens) is a WaypointMU client too: what targets the clients at its
+	// release is for it, as for its libraries. NoScreens still keeps desktop-only extensions off it.
+	if m.o.Std.NoScreens && m.o.Std.Platform == "" && m.o.Std.Version != "" {
+		cfg.Layers[pkg.ClientPlatform] = cfg.Version
+	}
 	return cfg, nil
 }
 
