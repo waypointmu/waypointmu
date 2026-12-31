@@ -182,6 +182,8 @@ type Squatter struct {
 	Dismissed []string `json:"dismissed,omitempty"`
 	// Kind is "wpmu": a wpmu engine, what the WaypointMU Client pairs with.
 	Kind string `json:"kind,omitempty"`
+	// AccountRelay is the relay's id in the player's account list, for a relay paired from it.
+	AccountRelay string `json:"accountRelay,omitempty"`
 }
 
 // KindWPMU is the Squatter.Kind of a wpmu relay.

@@ -7,17 +7,15 @@ package wire
 
 import (
 	"context"
+	"crypto/x509"
 	"net/url"
 
 	"github.com/coder/websocket"
 )
 
-// DialRoots is nothing in a browser.
-type DialRoots struct{}
-
-// dial: a browser checks the certificate itself and connects only when it is valid for the name,
-// and it does not say which certificate that was. The pairing is bound to the name and port.
-func (DialRoots) dial(ctx context.Context, u *url.URL) (*websocket.Conn, func() (string, bool), error) {
+// dialPassphrase: a browser checks the certificate itself and connects only when it is valid for
+// the name, and it does not say which certificate that was. The pairing is bound to the name and port.
+func dialPassphrase(ctx context.Context, u *url.URL, _ *x509.CertPool) (*websocket.Conn, func() (string, bool), error) {
 	ws, _, err := websocket.Dial(ctx, u.String(), dialOptions(nil))
 	return ws, func() (string, bool) { return "", true }, err
 }

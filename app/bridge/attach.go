@@ -167,6 +167,9 @@ func (b *Bridge) ownMethods(methods map[string]func(json.RawMessage) (any, error
 	}) (any, error) {
 		return b.own.Pair(a.Host, a.Port, a.Name, a.Code, a.Replace)
 	})
+	// a relay the player's account lists: the passphrase goes to nothing but the pairing exchange,
+	// and the account's token never comes here
+	methods["pairAccountRelay"] = take(func(a attach.AccountRelay) (any, error) { return b.own.PairAccount(a) })
 	methods["removeSquatter"] = take(func(a id) (any, error) { return nil, b.own.Remove(a.ID) })
 	methods["reconnectSquatter"] = take(func(a id) (any, error) { return nil, b.own.Reconnect(a.ID) })
 	// the app is in front again, or the network is: connect what was lost now, not at the next retry

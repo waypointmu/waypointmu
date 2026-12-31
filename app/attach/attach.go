@@ -352,7 +352,7 @@ func (s *Service) Pair(host string, port int, name, code, replace string) (PairR
 		if old == nil {
 			return PairResult{}, fmt.Errorf("no paired relay %s to pair again", replace)
 		}
-		q.ID, q.Fingerprint = old.ID, old.Fingerprint
+		q.ID, q.Fingerprint, q.AccountRelay = old.ID, old.Fingerprint, old.AccountRelay
 	}
 	if code != "" {
 		key, err := s.DeviceKey()
@@ -371,6 +371,12 @@ func (s *Service) Pair(host string, port int, name, code, replace string) (PairR
 		}
 		q.Fingerprint = p.Fingerprint
 	}
+	return s.keep(q, old)
+}
+
+// keep stores the relay q, registered with it already, and connects it. old is the entry under
+// q's id that this pairing replaces (nil: a new one).
+func (s *Service) keep(q config.Squatter, old *config.Squatter) (PairResult, error) {
 	if old != nil {
 		s.drop(old.ID) // its link goes; the new pairing takes its place under the same id
 	}
@@ -446,6 +452,9 @@ func (s *Service) relink(q config.Squatter, m, holderID string) error {
 	if old != nil {
 		nq = *old
 		nq.Host, nq.Port, nq.Path, nq.Fingerprint, nq.Paired = q.Host, q.Port, q.Path, q.Fingerprint, true
+		if q.AccountRelay != "" {
+			nq.AccountRelay = q.AccountRelay
+		}
 	}
 	s.drop(m)
 	saved, err := s.o.Config.SaveSquatter(nq)

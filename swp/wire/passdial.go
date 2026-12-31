@@ -18,15 +18,10 @@ import (
 	"github.com/waypointmu/waypointmu/swp/tlsutil"
 )
 
-// DialRoots replaces the system's roots (tests).
-type DialRoots struct {
-	RootCAs *x509.CertPool
-}
-
-// dial connects for a passphrase pairing, accepting any certificate and noting it: seen reports
-// its fingerprint and whether it is valid for the address's name. The caller decides, before it
-// sends anything of the player's.
-func (o DialRoots) dial(ctx context.Context, u *url.URL) (*websocket.Conn, func() (string, bool), error) {
+// dialPassphrase connects for a passphrase pairing, accepting any certificate and noting it: seen
+// reports its fingerprint and whether it is valid for the address's name. The caller decides,
+// before it sends anything of the player's.
+func dialPassphrase(ctx context.Context, u *url.URL, roots *x509.CertPool) (*websocket.Conn, func() (string, bool), error) {
 	var fingerprint string
 	verified := false
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12,
@@ -40,7 +35,7 @@ func (o DialRoots) dial(ctx context.Context, u *url.URL) (*websocket.Conn, func(
 			for _, c := range cs.PeerCertificates[1:] {
 				inter.AddCert(c)
 			}
-			_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{Roots: o.RootCAs, DNSName: u.Hostname(), Intermediates: inter})
+			_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{Roots: roots, DNSName: u.Hostname(), Intermediates: inter})
 			verified = err == nil
 			return nil
 		},

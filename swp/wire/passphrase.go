@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -320,8 +321,20 @@ type PassphraseOptions struct {
 	// must be that one, or be valid for the address's name. A browser checks it itself.
 	Fingerprint string
 	Timeout     time.Duration
-	DialRoots
+	RootCAs     *x509.CertPool // replaces the system's roots (tests; a browser has its own)
 }
+
+// ErrUnreached marks a PairPassphrase failure in which nothing of the passphrase was sent: another
+// address of the same relay may be tried without spending a guess.
+var ErrUnreached = errors.New("wire: nothing was sent")
+
+type unreached struct{ err error }
+
+func (u unreached) Error() string   { return u.err.Error() }
+func (u unreached) Unwrap() []error { return []error{u.err, ErrUnreached} }
+
+// reachTimeout bounds connecting to one address.
+const reachTimeout = 10 * time.Second
 
 // PairPassphrase registers opts.Key with the relay at rawURL (wss://host:port/tfsp) using the
 // relay passphrase. The passphrase never leaves this function. Paired.Fingerprint is the
@@ -348,9 +361,11 @@ func PairPassphrase(ctx context.Context, rawURL string, opts PassphraseOptions) 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	ws, seen, err := opts.dial(ctx, u)
+	reach, done := context.WithTimeout(ctx, reachTimeout)
+	defer done()
+	ws, seen, err := dialPassphrase(reach, u, opts.RootCAs)
 	if err != nil {
-		return out, fmt.Errorf("wire: dial: %w", err)
+		return out, unreached{fmt.Errorf("wire: dial: %w", err)}
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(MaxPreAuthBytes)
@@ -362,18 +377,18 @@ func PairPassphrase(ctx context.Context, rawURL string, opts PassphraseOptions) 
 		return ws.Write(ctx, websocket.MessageText, b)
 	}
 	var ch Challenge
-	if err := readJSON(ctx, ws, &ch); err != nil {
-		return out, fmt.Errorf("wire: reading challenge: %w", err)
+	if err := readJSON(reach, ws, &ch); err != nil {
+		return out, unreached{fmt.Errorf("wire: reading challenge: %w", err)}
 	}
 	nonce, err := base64.StdEncoding.DecodeString(ch.Nonce)
 	if ch.T != TChallenge || err != nil || len(nonce) == 0 {
-		return out, errors.New("wire: not a relay")
+		return out, unreached{errors.New("wire: not a relay")}
 	}
 	fingerprint, verified := seen()
 	listed := fingerprint != "" && tlsutil.Normalize(opts.Fingerprint) == tlsutil.Normalize(fingerprint)
 	byName := verified && ch.PairHost
 	if !byName && !listed {
-		return out, errors.New("wire: the relay's certificate is not the one in your account and is not valid for this address: nothing was sent")
+		return out, unreached{errors.New("wire: the relay's certificate is not the one in your account and is not valid for this address: nothing was sent")}
 	}
 	sig, err := auth.SignNonce(opts.Key, ch.Nonce)
 	if err != nil {
