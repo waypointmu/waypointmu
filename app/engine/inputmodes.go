@@ -170,3 +170,7 @@ func (e *Engine) echoesInput(s *session) bool {
 	v := e.in.Var("kecho")
 	return v == "1" || v == "on"
 }
+
+// EchoesTyped is %kecho (the Local echo preference, /kecho), read off the loop: whether this
+// client shows the lines a relay echoes back (internal/attach).
+func (e *Engine) EchoesTyped() bool { return e.kecho.Load() }

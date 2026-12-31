@@ -51,10 +51,6 @@ func (in *Interp) SubmitInput() Value {
 		in.e.SetSecretInput(true)
 		defer in.e.SetSecretInput(false)
 	}
-	// %kecho: the engine does not echo what is typed.
-	if !secret && in.e.Var("kecho") == "on" {
-		in.Host.Echo(in.e.Var("kprefix") + line)
-	}
 	done()
 	if !nested {
 		o, ran := in.queue(engine.Work{Input: &engine.Input{Text: line, World: in.world},

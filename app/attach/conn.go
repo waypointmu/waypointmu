@@ -260,7 +260,9 @@ func (c *conn) Deliver(batch []head.Message) error {
 				if gap != nil {
 					fwd = append(fwd, head.Message{Class: m.Class, Session: gap.Session, Seq: gap.Seq, Payload: *gap})
 				}
-				fwd = append(fwd, head.Message{Class: m.Class, Session: gl.Session, Seq: gl.Seq, Payload: gl})
+				if c.showsKind(p.Session, gl.Kind) {
+					fwd = append(fwd, head.Message{Class: m.Class, Session: gl.Session, Seq: gl.Seq, Payload: gl})
+				}
 			}
 		case gui.Lines: // lines with no session (ext.head head.lines: the engine's own text)
 			ls := make(gui.Lines, 0, len(p))
@@ -664,6 +666,8 @@ func (c *conn) remoteEcho(rid string) bool {
 }
 
 func (c *conn) scrollback(rid string, before uint64, limit int) []gui.Line {
+	echoes := c.showsKind(rid, gui.KindEcho)
+	hidden := func(l gui.Line) bool { return !echoes && l.Kind == gui.KindEcho }
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r := c.sess[rid]
@@ -673,19 +677,29 @@ func (c *conn) scrollback(rid string, before uint64, limit int) []gui.Line {
 	if limit <= 0 {
 		limit = 2000
 	}
-	end := len(r.lines)
+	lines := r.lines
+	if !echoes {
+		lines = slices.DeleteFunc(slices.Clone(lines), hidden)
+	}
+	end := len(lines)
 	if before > 0 {
 		end = 0
-		for end < len(r.lines) && r.lines[end].Seq < before {
+		for end < len(lines) && lines[end].Seq < before {
 			end++
 		}
 	}
 	start := max(0, end-limit)
-	out := slices.Clone(r.lines[start:end])
+	out := slices.Clone(lines[start:end])
 	if start == 0 && len(r.hist) > 0 && len(out) < limit {
 		// the ring's start is reached: the tab's earlier sessions' lines (seq 0) come first; a page
 		// that begins with seq 0 is the start of the history (history.go)
 		h := r.hist
+		if !echoes {
+			h = slices.DeleteFunc(slices.Clone(h), hidden)
+		}
+		if len(h) == 0 {
+			return out
+		}
 		if need := limit - len(out) - 1; len(h) > need { // one line of the page is the separator
 			h = h[max(len(h)-need, 0):]
 		}

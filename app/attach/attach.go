@@ -93,6 +93,10 @@ type Options struct {
 	// docs/design/25-package-scope-activation.md 5.3): the local engine. Nil: an attached world's
 	// stream is shown as the relay sends it.
 	Scripts Scripts
+	// Echoes says whether this client shows typed lines (%kecho): a relay echoes every line it
+	// is sent, and whoever views decides (echo.go). Nil: the local engine's EchoesTyped when
+	// Scripts has one; else echoes are shown.
+	Echoes func() bool
 	// ForgetHistory is told the package world ("host:port @relay") of a tab the player closed, so its
 	// packages drop the history they kept of it (the chat window's lines). Nil: the local engine's
 	// ForgetWorldHistory when Scripts has one (an engine from before it has none).

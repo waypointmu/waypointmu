@@ -298,6 +298,7 @@ type Engine struct {
 	focusFn      func(world, op, arg string) (any, error)
 
 	running  atomic.Bool
+	kecho    atomic.Bool // %kecho as of the last task (EchoesTyped)
 	done     chan struct{}
 	doneOnce sync.Once
 	closed   atomic.Bool
@@ -454,6 +455,8 @@ func (e *Engine) nextSource() core.Source { return core.Source(e.srcNext.Add(1))
 // afterTask runs after every unit of work: /quit, the interpreter's timers.
 func (e *Engine) afterTask() {
 	e.in.PollVars() // TF's variable hooks (%wpmu_front stays read-only)
+	v := e.in.Var("kecho")
+	e.kecho.Store(v == "1" || v == "on")
 	e.pollTFKeys()
 	e.pollEmojiType()
 	if e.boot != nil {

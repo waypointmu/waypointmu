@@ -34,6 +34,7 @@ func (b *Bridge) startAttach(cfg *config.Store, secrets Secrets, o Options, emit
 	}
 	b.own = attach.New(attach.Options{Config: cfg, Secrets: secrets, Emit: emit, DeviceName: name, Version: o.Version,
 		LinksPath: filepath.Join(cfg.Dir(), attach.LinksFileName),
+		Echoes:    func() bool { return b.svc.EchoesTyped() },
 		// The Keychain's errors all look alike from here. With no relay paired a key that cannot
 		// be read is one that was never made; with one, a new key would not be the registered one.
 		Missing: func(error) bool {

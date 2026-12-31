@@ -185,8 +185,9 @@ func TestAttachedWorldRunsLocally(t *testing.T) {
 		t.Fatal("a replayed line sent")
 	}
 	// Mudlet echoed the send into the line; the relay's echo of it is not shown again
-	// kecho is off: Mudlet does not echo the send, the relay's echo shows it
-	eventually(t, "relay's echo", func() bool { return strings.Contains(w.text(id), "\nkill romulan\n") })
+	// kecho is off: Mudlet does not echo the send, and the relay's echo of it is not shown either
+	r.e.line("live", "marker zero", proto.KindGame)
+	eventually(t, "marker zero", func() bool { return strings.Contains(w.text(id), "marker zero") })
 	// with kecho on Mudlet echoes a send into the line; the relay's echo of it is not shown again
 	e.Exec("", "/set kecho=on")
 	r.e.line("live", "You see a vulcan.", proto.KindGame)
@@ -195,8 +196,8 @@ func TestAttachedWorldRunsLocally(t *testing.T) {
 	r.e.line("live", "marker one", proto.KindGame)
 	eventually(t, "marker", func() bool { return strings.Contains(w.text(id), "marker one") })
 	txt := w.text(id)
-	if strings.Count(txt, "kill romulan") != 1 || strings.Count(txt, "kill vulcan") != 1 {
-		t.Fatalf("a send shows twice:\n%s", txt)
+	if strings.Contains(txt, "kill romulan") || strings.Count(txt, "kill vulcan") != 1 {
+		t.Fatalf("a send shows with kecho off, or twice:\n%s", txt)
 	}
 	if strings.Contains(txt, "swordfish") || !strings.Contains(txt, "You see a klingon.") {
 		t.Fatalf("gag or replay:\n%s", txt)

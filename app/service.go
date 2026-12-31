@@ -225,6 +225,9 @@ func (s *Service) Foreground(id string) { s.eng.Foreground(id) }
 // InputText reports what a session's input box holds now, so scripts read it.
 func (s *Service) InputText(id, text string) { s.eng.InputText(id, text) }
 
+// EchoesTyped is %kecho: whether this client shows typed lines (attach.Options.Echoes).
+func (s *Service) EchoesTyped() bool { return s.eng.EchoesTyped() }
+
 // InputModes are the input line modes packages offer in a session's world.
 func (s *Service) InputModes(id string) []head.InputModeSet { return s.eng.InputModes(id) }
 
