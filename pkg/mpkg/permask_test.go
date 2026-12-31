@@ -11,6 +11,7 @@ import (
 // A shipped client-level extension that declares ui:client and ui:arrangement holds both.
 func TestShippedHoldsUIClient(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
+	trustAsBuiltIn(t, repo)
 	const id = "c/waypointmu/waypoint-favlayouts"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "0.4.0", "waypointmu-engine/ui:arrangement", "waypointmu-engine/ui:worlds", "waypointmu-engine/ui:client", "waypointmu-engine/ui:screen")

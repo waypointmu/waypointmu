@@ -370,7 +370,7 @@ func (m *Manager) stdRecord(r gmcpkg.Installed, world string) Record {
 		SHA256: r.Archive, Version: r.Version, Signer: r.Signer, Enabled: r.ActiveIn(world), World: world, LibKey: stdKey(r),
 		Scope: ScopeWorld, Trust: TrustUser, Installed: stdTime(r.UpdatedAt),
 		Info: map[string]string{"title": r.Title, "description": r.Description, InfoTrustPath: string(r.Path)}}
-	if m.officialRecord(r) {
+	if m.partOfProduct(r) {
 		rec.Info[InfoShipped] = "true"
 	}
 	if r.ClientWide {

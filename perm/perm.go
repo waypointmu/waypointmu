@@ -29,8 +29,8 @@ type Principal struct {
 	// Pushed marks a package the game delivered (a Client.GUI offer, origin "game") rather than one
 	// the player installed: some capabilities are never granted to it (SpeechListen).
 	Pushed bool
-	// Official marks a package of the client's own: signed for c/waypointmu/* by the built-in
-	// root and in the client's shipped list, or a folder the developer linked (mpkg.Official).
+	// Official marks a package of WaypointMU's own: signed for c/waypointmu/* by a key the
+	// built-in root certifies, or a folder the developer linked (mpkg.Official).
 	// Only it may hold the capabilities OfficialOnly names. The package manager sets it, never
 	// a package.
 	Official bool
@@ -632,7 +632,7 @@ func (m *Manager) Check(p Principal, c Capability) Decision {
 		}
 	case Extension:
 		if OfficialOnly(c) && !p.Official {
-			m.logOnce("perm: extension %s asked for %s, which only the client's own extensions may have", p.ID, c)
+			m.logOnce("perm: extension %s asked for %s, which only extensions signed by WaypointMU may have", p.ID, c)
 			return Deny
 		}
 		if d, ok := m.elsewhere(p, c); ok {
@@ -741,7 +741,7 @@ func (m *Manager) grantable(p Principal, c Capability) error {
 	case c == Process && p.Kind == WorldPkg:
 		return fmt.Errorf("perm: process is never granted to a world package")
 	case OfficialOnly(c) && !(p.Kind == Extension && p.Official):
-		return fmt.Errorf("perm: %s is only for the client's own extensions", c)
+		return fmt.Errorf("perm: %s is only for extensions signed by WaypointMU", c)
 	case CrossWorld(c) && p.Kind == WorldPkg:
 		return fmt.Errorf("perm: %s is never granted to a world package: %w", c, ErrWorldClientReach)
 	case p.Pushed && neverPushed(c):

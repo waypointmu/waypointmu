@@ -55,7 +55,7 @@ func (m *Manager) declaredDefault(recs []gmcpkg.Installed) []gmcpkg.Installed {
 	var off map[string]bool
 	var out []gmcpkg.Installed
 	for i, r := range recs {
-		if r.Default || r.Kind != "world" || r.ClientWide || r.World != "" || r.Disabled || !ActiveByDefaultDeclared(r.Attributes) || !m.officialRecord(r) {
+		if r.Default || r.Kind != "world" || r.ClientWide || r.World != "" || r.Disabled || !ActiveByDefaultDeclared(r.Attributes) || !m.partOfProduct(r) {
 			continue
 		}
 		if off == nil {

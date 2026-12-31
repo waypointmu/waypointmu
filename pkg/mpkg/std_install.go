@@ -251,6 +251,10 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 	c := Consent{World: q.World, Kind: KindStd, Name: main.ID, Source: nz(from, main.Source), Size: int64(main.Download),
 		Title: fmt.Sprintf("%s %q %s (%s) in %s?", verb, nz(main.Title, main.ID), main.Version, main.ID, where)}
 	add := func(format string, a ...any) { c.Lines = append(c.Lines, fmt.Sprintf(format, a...)) }
+	warn0 := ""
+	if main.Action == gmcpkg.ActionOlder && m.SignedByWaypointMU(gmcpkg.Installed{ID: main.ID, Path: main.Trust}) {
+		warn0 = main.ID + " is WaypointMU's: an older release of it runs with the same trust as the current one, faults since fixed included."
+	}
 	if from != "" {
 		add("From: %s", from)
 	} else if main.Source != "" {
@@ -290,6 +294,9 @@ func (m *Manager) stdConsentText(q Request, plan stdPlan, main gmcpkg.Change, fr
 		}
 	}
 	var warn []string
+	if warn0 != "" {
+		warn = append(warn, warn0)
+	}
 	for _, x := range plan.p.Plan.Changes {
 		if x.Dependency {
 			add("Also installs %s %s", x.ID, x.Version)

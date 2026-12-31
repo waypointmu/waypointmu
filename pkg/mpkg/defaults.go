@@ -248,7 +248,7 @@ func ResolveDefault(in ResolveIn) Resolved {
 // comes with the client (or that an installer put in a shared folder) is heard: a third-party
 // package cannot ask to run in every world, the same rule activeByDefault always had.
 func (m *Manager) DeclaredDefaults(id string) (Defaults, bool) {
-	if r, ok := m.stdGet("", id); ok && r.Kind == "world" && !r.ClientWide && r.World == "" && m.officialRecord(r) {
+	if r, ok := m.stdGet("", id); ok && r.Kind == "world" && !r.ClientWide && r.World == "" && m.partOfProduct(r) {
 		return ParseDefaults(r.Attributes)
 	}
 	return Defaults{}, false

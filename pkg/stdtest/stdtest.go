@@ -194,6 +194,13 @@ func (r *Repo) RevokeAuthor() {
 	r.revoked = append(r.revoked, o)
 }
 
+// RevokeSole has the root revoke the certified publishing key as compromised, in the next trust list.
+func (r *Repo) RevokeSole() {
+	r.t.Helper()
+	o := must[gmcpkg.Object](r.t)(gmcpkg.Revoke(r.rootKey, r.everyday.ID(), "compromised", r.now, false))
+	r.revoked = append(r.revoked, o)
+}
+
 // PublishTrust signs a trust list made at now and puts trust.tar.zst beside the repository.
 func (r *Repo) PublishTrust(now time.Time) {
 	r.t.Helper()

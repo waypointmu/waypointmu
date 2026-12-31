@@ -324,13 +324,13 @@ func stdScreens(l gmcpkg.Loaded) bool {
 	return !slices.ContainsFunc(l.Libraries, func(lib gmcpkg.Library) bool { return !strings.HasPrefix(lib.ID, reservedNamespace) })
 }
 
-// Official reports whether a loaded package is the client's own, the highest trust tier
+// Official reports whether a loaded package is WaypointMU's own, the highest trust tier
 // (docs/design/28-client-level-packages.md): signed for c/waypointmu/* by a key the built-in root
-// certifies AND named in the client's shipped list (StdOptions.Shipped), with every library it
-// runs from c/waypointmu/* too; or a folder the player linked in developer mode. A package that
-// merely comes from the registry is not official, even signed by our root, unless it is in
-// the shipped list. Official is trust, not permission: what the package may do is still what
-// its manifest declares and the player (or, for a shipped one, the client) allowed.
+// certifies (SignedByWaypointMU), with every library it runs from c/waypointmu/* too; or a folder
+// the player linked in developer mode. Where the copy came from does not matter: the registry, a
+// file, the program or an installer. Official is trust, not permission: nothing is held beyond
+// what the manifest declares. A signing key that is revoked or has expired is judged by Load
+// (RunsCode), so it is judged here too.
 func (m *Manager) Official(l gmcpkg.Loaded) bool {
 	if !l.RunsCode {
 		return false
@@ -342,8 +342,12 @@ func (m *Manager) Official(l gmcpkg.Loaded) bool {
 		!slices.ContainsFunc(l.Libraries, func(lib gmcpkg.Library) bool { return !strings.HasPrefix(lib.ID, reservedNamespace) })
 }
 
-func (m *Manager) officialRecord(r gmcpkg.Installed) bool {
-	// what an installer put in a shared folder is part of the product as much as what the client carries
+func (m *Manager) officialRecord(r gmcpkg.Installed) bool { return m.SignedByWaypointMU(r) }
+
+// partOfProduct reports whether a package is one of WaypointMU's that came with the program or that
+// an installer put in a shared folder. It grants no trust beyond Official; it says what counts as
+// built in, and whose declared "on in every world" is heard at install.
+func (m *Manager) partOfProduct(r gmcpkg.Installed) bool {
 	return strings.HasPrefix(r.ID, reservedNamespace) && r.Path == gmcpkg.Sole && (r.Shared != "" || slices.Contains(m.o.Std.Shipped, r.ID))
 }
 

@@ -31,13 +31,30 @@ An extension may declare anything (`CheckManifest` returns nil for it). Shipped 
 ## 3. Design
 
 **Official** (`perm.Principal.Official`, `mpkg.Manager.Official`): signed for `c/waypointmu/*` by
-the built-in root (`Path == Sole`), AND the id is in the client's shipped list
-(`StdOptions.Shipped` / `pkg.ShippedIDs()`), AND every library it runs is `c/waypointmu/*`; or a
-folder linked in developer mode. A package merely from the registry is not official even if our
-root signed it. Official is trust, not permission: nothing is held beyond what the manifest
-declares. `InstallShipped` runs an official shipped client-level extension client-wide with no
-client-level prompt (`gmcpkg.SetClientWide`), including when it replaces an earlier per-world
-copy, and grants exactly its declared permissions.
+a key the built-in root certifies (`Path == Sole`, every root in force built in), AND every library
+it runs is `c/waypointmu/*`; or a folder linked in developer mode. Where the copy came from does not
+matter: registry, file, the program's libs folder or an installer. (Until 2026-12-31 the id also had
+to be in the client's shipped list, so a build that carried no packages, such as the bare Windows
+program, trusted none.) Official is trust, not permission: nothing is held beyond what the manifest
+declares, and a permission the player switched off stays off.
+
+What an installed official package does without a question: every permission it declares, including
+the official-only ones below; `ui:slot` and `ui:bar`; replacing a built-in command and placing menu
+items among the built-in ones; the script memory it asks for (up to 256 MiB). Still asked: the
+install itself (except what a game signed and the player lets install), running an extension
+client-wide, and each program before `wpmu.exec` runs it. `InstallShipped` alone runs a shipped
+client-level extension client-wide with no client-level prompt (`gmcpkg.SetClientWide`), including
+when it replaces an earlier per-world copy. Only shipped packages and shared folders are built in
+(`partOfProduct`), and only their declared "on by default" is heard at install.
+
+The signature is checked again at every load. A key revoked as compromised or distrusted stops the
+installed package once the client has read the trust list (at start, and whenever it reads the
+repository); another revocation only stops new installs. An expired certificate stops new installs,
+not a package the player had already approved. An older signed release can be installed over a newer
+one only by the player saying yes to it; nothing does it unasked.
+
+A terminal client has no windows: it does not install or run a client-wide extension that asks for
+`ui:screen` (`StdOptions.NoScreens`).
 
 **Official-only capabilities** (`perm.OfficialOnly`): `worlds:session` (address any one world by
 name; narrower than `worlds:all`: no input line, no events) and `session:reconnect`. `Check`
@@ -106,10 +123,9 @@ terminal client has none: `wpmu.dialog.available()` is `false`).
 
 ## 4. Conservative choices and alternatives (owner's call)
 
-- Official requires the shipped list, not the registry. Alternative: official = any
-  `c/waypointmu/*` Sole signature (then a registry update of the editor stays official without being
-  shipped; today it stays official too, because the id is in the list). Stricter: also require
-  `Origin == "shipped"`, which would drop trust at the first registry update.
+- Official is the signature, not the shipped list (owner's decision, 2026-12-31). The cost: whoever
+  holds a certified `c/waypointmu/*` signing key can give a new package the official abilities, within
+  what it declares, without a release of the program.
 - Reading an `#include`d file from any folder (`fs:read:<dir>`) is not built; only the shared
   folder. Alternative: enforce `fs:` capabilities for absolute paths with a per-folder prompt.
 - `exec` has no `cwd`, no environment, no hash pinning of the program. Alternative: pin the file's

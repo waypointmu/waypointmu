@@ -24,11 +24,12 @@ func clientExt(id, version string, perms ...string) (string, map[string]string) 
 		map[string]string{"main.js": "export function start() {}"}
 }
 
-// A shipped, signed-for-c/waypointmu/* client-level extension is official: it runs for the whole
+// A shipped client-level extension signed for c/waypointmu/* is official: it runs for the whole
 // client at once, holds exactly what its manifest declares with no question, and the principal
 // the engine builds for it carries the flag.
 func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
+	trustAsBuiltIn(t, repo)
 	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := clientExt(id, "1.0.0", "send", "lines", "process", "waypointmu-engine/worlds:session", "waypointmu-engine/session:reconnect", "waypointmu-engine/ui:screen", "fs:read:~/.wpmu/objedit", "fs:write:~/.wpmu/objedit")
@@ -82,10 +83,10 @@ func TestShippedClientExtensionIsOfficial(t *testing.T) {
 	}
 }
 
-// Signed for c/waypointmu/* is not enough: the package must be in the client's shipped list. One
-// that came from the registry (or any other way) is not official and cannot hold worlds:session,
-// even if it declares it and the player agrees.
-func TestRegistryExtensionIsNotOfficial(t *testing.T) {
+// The signature has to lead to a built-in root: under any other root (this test's own) a package
+// signed for c/waypointmu/* is not official and cannot hold worlds:session, even if it declares it
+// and the player agrees.
+func TestOtherRootExtensionIsNotOfficial(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
 	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = nil // not part of the client's own set
@@ -99,16 +100,16 @@ func TestRegistryExtensionIsNotOfficial(t *testing.T) {
 	}
 	p := m.stdPrincipal("", id)
 	if p.Official {
-		t.Fatalf("a registry package is official: %+v", p)
+		t.Fatalf("a package under another root is official: %+v", p)
 	}
 	l, err := m.mustStd(t).Load("", id)
 	if err == nil && m.Official(l) {
-		t.Fatalf("Official(%s) for a registry package", r.ID)
+		t.Fatalf("Official(%s) for a package under another root", r.ID)
 	}
 	pm := perm.NewManager(perm.Options{Records: pkgRecordsTest{m}})
 	_ = m.mustStd(t).SetGrant("", id, "*", "waypointmu-engine/worlds:session", boolp(true))
 	if d := pm.Check(p, perm.WorldsSession); d != perm.Deny {
-		t.Errorf("worlds:session for a registry package: %v", d)
+		t.Errorf("worlds:session for a package under another root: %v", d)
 	}
 }
 
@@ -147,6 +148,7 @@ func (r pkgRecordsTest) Remember(p perm.Principal, c perm.Capability, w string) 
 // client-wide without a client-level question.
 func TestShippedExtensionReplacesAnEarlierWorldPackage(t *testing.T) {
 	m, _, a, repo := stdSetup(t)
+	trustAsBuiltIn(t, repo)
 	const id = "c/waypointmu/editor"
 	m.o.Std.Shipped = []string{id}
 	man, files := worldPkg(id, "1.0.0", "")

@@ -15,6 +15,7 @@ import (
 // ones that name it: the desktop client's is not the terminal client's, though both read one state.
 func TestAdoptSharedPerPlatform(t *testing.T) {
 	m, _, _, repo := stdSetup(t)
+	trustAsBuiltIn(t, repo)
 	const forClient, forEngine = "c/waypointmu/editor-client", "c/waypointmu/engine-thing"
 	man, files := worldPkg(forClient, "1.0.0", "")
 	clientPkg := repo.Archive(strings.ReplaceAll(man, "waypointmu-engine", "waypointmu-client"), files)
