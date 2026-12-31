@@ -137,27 +137,37 @@ func (s *State) Enable(session string) error {
 
 // greet sends Core.Hello and Core.Supports.Set.
 func (s *State) greet(session string) error {
-	s.sess(session).announced = true
-	if err := s.send(session, "Core.Hello", map[string]string{"client": s.o.Client, "version": s.o.Version}); err != nil {
+	if err := s.hello(session); err != nil {
 		return err
 	}
 	return s.send(session, "Core.Supports.Set", s.Supports(session))
 }
 
-// Announce greets the game again on a session that is on, first withdrawing the named packages
-// (Core.Supports.Remove) so that the game takes them as asked for anew. A game may have lost the
-// first greeting (it accepted the connection before it was ready to read it), or hold what a
-// process before a /restart asked for and so answer nothing to the same list.
+func (s *State) hello(session string) error {
+	s.sess(session).announced = true
+	return s.send(session, "Core.Hello", map[string]string{"client": s.o.Client, "version": s.o.Version})
+}
+
+// Announce greets the game again on a session that is on, withdrawing the named packages
+// (Core.Supports.Remove) between Core.Hello and Core.Supports.Set so that the game takes them as
+// asked for anew. A game may have lost the first greeting (it accepted the connection before it was
+// ready to read it), or hold what a process before a /restart asked for and so answer nothing to the
+// same list. The order matters: a second Core.Hello is a new client to a game, which forgets what
+// the old one had without a word; withdrawn ahead of it, the game would tell the player that the
+// client dropped those packages (for GNext: that its screens were closed).
 func (s *State) Announce(session string, withdraw ...string) error {
 	if !s.Enabled(session) {
 		return ErrNotEnabled
+	}
+	if err := s.hello(session); err != nil {
+		return err
 	}
 	if len(withdraw) > 0 {
 		if err := s.send(session, "Core.Supports.Remove", withdraw); err != nil {
 			return err
 		}
 	}
-	return s.greet(session)
+	return s.send(session, "Core.Supports.Set", s.Supports(session))
 }
 
 // Announced reports whether this State greeted the game itself: false for a session another holds

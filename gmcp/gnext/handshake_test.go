@@ -3,6 +3,7 @@
 package gnext
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,7 +22,7 @@ func TestUnansweredGreetingIsRepeated(t *testing.T) {
 	if n := run(10 * time.Second); n != 2 || silent != 0 {
 		t.Fatalf("%d repeats in 10s, told %d", n, silent)
 	}
-	// the withdrawal comes first, so a game that did hear welcomes anew
+	// the withdrawal goes with it, so a game that did hear welcomes anew
 	if got := r.take("Core.Supports.Remove "); len(got) != 2 || got[0] != `Core.Supports.Remove ["GNext"]` {
 		t.Fatal(got)
 	}
@@ -63,7 +64,7 @@ func TestResumedSessionIsGreetedOnlyByRenew(t *testing.T) {
 	if err := r.c.Renew("s1"); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.take("Core."); len(got) != 3 || got[0] != `Core.Supports.Remove ["GNext"]` {
+	if got := r.take("Core."); len(got) != 3 || !strings.HasPrefix(got[0], "Core.Hello ") || got[1] != `Core.Supports.Remove ["GNext"]` {
 		t.Fatal(got)
 	}
 }

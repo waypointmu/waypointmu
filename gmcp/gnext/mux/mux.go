@@ -132,6 +132,10 @@ type Options struct {
 	Supports func(session string, entries []string) (changed bool)
 	// Unsupports lets entries Supports held go, when no display listens any more.
 	Unsupports func(session string, entries []string)
+	// Greet greets a session's game again as a new client, with GNext withdrawn and asked for anew
+	// (gmcp.State.Announce(session, "GNext")), so that a welcome it already sent is sent again
+	// without the player being told that screens closed. nil: GNext alone is withdrawn and added.
+	Greet func(session string) error
 	// Local delivers a message made by the Mux (not by the game) to the relay's own client.
 	Local func(session, pkg string, data json.RawMessage)
 	Now   func() time.Time
@@ -528,6 +532,10 @@ func (m *Mux) Tick() {
 			continue
 		}
 		s.again++
+		if m.o.Greet != nil {
+			_ = m.o.Greet(name)
+			continue
+		}
 		b, _ := json.Marshal(s.held)
 		_ = m.o.Send(name, "Core.Supports.Remove", json.RawMessage(`["GNext"]`))
 		_ = m.o.Send(name, "Core.Supports.Add", b)
