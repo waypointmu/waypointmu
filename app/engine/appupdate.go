@@ -134,6 +134,9 @@ func (e *Engine) updateNote(i UpdateInfo) string {
 	switch {
 	case i.Staged != "":
 		return fmt.Sprintf("Version %s is installed and waiting: /restart starts it.", i.Staged)
+	case i.Available && !i.Supported && i.Note != "":
+		// this program cannot install it: the note says why and where to get it
+		return fmt.Sprintf("Update available: %s -> %s (%s channel). %s", i.Version, i.Latest, i.Channel, i.Note)
 	case i.Available:
 		return fmt.Sprintf("Update available: %s -> %s (%s channel). /update install installs it.", i.Version, i.Latest, i.Channel)
 	case i.Latest != "":
