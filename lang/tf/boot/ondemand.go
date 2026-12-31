@@ -87,7 +87,7 @@ func (b *Boot) Offer(id, why string, done func(result string)) {
 			return
 		}
 		b.setLib(id, func(l *ledger.Lib) { l.LastOffered = b.cfg.Now().Unix() })
-		details := append(Describe(m), "It is checked against the repository's signatures before it is installed in the shared library folder.")
+		details := append(Describe(m), "It is checked against the repository's signatures before it is installed under pkgs in your WaypointMU folder.")
 		b.ask(Question{Title: "Library", Text: why + " Download " + id + " now?", Details: details, Default: true}, func(yes bool) {
 			if !yes {
 				rng := ""

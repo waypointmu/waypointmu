@@ -528,17 +528,29 @@ func (b *Boot) offer(needs []pkg.Need, macro string) {
 			return
 		}
 		var details []string
+		updates := true
 		for _, m := range miss {
 			details = append(details, Describe(m)...)
+			if n, ok := b.need(m.Need.ID); ok {
+				if have, old := b.outdated(n); old {
+					details = append(details, "    an update of the "+have+" you have")
+				} else {
+					updates = false
+				}
+			}
 			b.setLib(m.Need.ID, func(l *ledger.Lib) { l.LastOffered = b.cfg.Now().Unix() })
 		}
-		details = append(details, "Each is checked against the repository's signatures before it is installed in the shared library folder.")
+		details = append(details, "Each is checked against the repository's signatures before it is installed under pkgs in your WaypointMU folder.")
 		var names []string
 		for _, m := range miss {
 			names = append(names, m.Need.ID)
 		}
 		got := strings.Join(names, " ")
-		b.ask(Question{Title: "Libraries", Text: "WaypointMU needs these libraries, which are not part of the program. Download them now?", Details: details, Default: true}, func(yes bool) {
+		title, text := "Libraries", "WaypointMU needs these libraries, which are not part of the program. Download them now?"
+		if updates {
+			title, text = "Library update", "There is a newer release of "+strings.ReplaceAll(got, " ", ", ")+", which this version needs. Update now?"
+		}
+		b.ask(Question{Title: title, Text: text, Details: details, Default: true}, func(yes bool) {
 			if !yes {
 				for _, m := range miss {
 					rng := ""
