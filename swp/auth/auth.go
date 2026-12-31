@@ -69,6 +69,8 @@ type Device struct {
 	LastSeen  int64  `json:"lastSeen"`  // unix ms
 	// Role is "" (legacy: full access), "viewer", "operator" or "admin".
 	Role string `json:"role,omitempty"`
+	// Via is "account" for a device that paired with the relay passphrase (passphrase.go).
+	Via string `json:"via,omitempty"`
 }
 
 // Pairing is an outstanding pairing code.

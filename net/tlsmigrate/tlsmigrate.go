@@ -99,7 +99,7 @@ func ConfigFromStd(c *stdtls.Config) (*ftls.Config, error) {
 		return &ftls.Config{}, nil
 	}
 	var bad []string
-	if c.GetCertificate != nil || c.GetConfigForClient != nil {
+	if c.GetConfigForClient != nil {
 		bad = append(bad, "server-side callbacks")
 	}
 	if c.GetClientCertificate != nil {
@@ -135,6 +135,18 @@ func ConfigFromStd(c *stdtls.Config) (*ftls.Config, error) {
 			SignedCertificateTimestamps: cert.SignedCertificateTimestamps, Leaf: cert.Leaf,
 			SupportedSignatureAlgorithms: toFork(cert.SupportedSignatureAlgorithms),
 		})
+	}
+	// A certificate chosen per handshake is asked for during the handshake only, so it has no part
+	// in what a migration carries.
+	if gc := c.GetCertificate; gc != nil {
+		f.GetCertificate = func(h *ftls.ClientHelloInfo) (*ftls.Certificate, error) {
+			cert, err := gc(&stdtls.ClientHelloInfo{ServerName: h.ServerName, SupportedProtos: h.SupportedProtos})
+			if cert == nil || err != nil {
+				return nil, err
+			}
+			return &ftls.Certificate{Certificate: cert.Certificate, PrivateKey: cert.PrivateKey, OCSPStaple: cert.OCSPStaple,
+				SignedCertificateTimestamps: cert.SignedCertificateTimestamps, Leaf: cert.Leaf}, nil
+		}
 	}
 	if vc := c.VerifyConnection; vc != nil {
 		f.VerifyConnection = func(cs ftls.ConnectionState) error { return vc(stdState(cs)) }

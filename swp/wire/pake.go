@@ -73,6 +73,8 @@ type pairStart struct {
 	// Host chooses the "host" binding: the client verified the certificate and the relay's challenge
 	// said it has a public address.
 	Host bool `json:"host,omitempty"`
+	// With is "" for a pairing code and "passphrase" for the relay passphrase (passphrase.go).
+	With string `json:"with,omitempty"`
 	// KE1 holds one first message for each code the relay may answer with.
 	KE1 []string `json:"ke1"`
 }
@@ -208,7 +210,7 @@ func (a *pairAttempt) prove(ke2 []byte) ([]byte, error) {
 
 // servePair answers a pair.start and, when the client proves it knows a waiting code, registers its
 // device key with that code's role.
-func (s *Server) servePair(ctx context.Context, ws *wsConn, ip string, nonce, data []byte, fail func(code, msg string)) {
+func (s *Server) servePair(ctx context.Context, ws *wsConn, ip, browserOrigin string, nonce, data []byte, fail func(code, msg string)) {
 	var start pairStart
 	if json.Unmarshal(data, &start) != nil || start.V != 1 || len(start.KE1) == 0 || len(start.KE1) > auth.MaxPairOffers {
 		fail(proto.ErrBadRequest, "malformed pair.start")
@@ -228,7 +230,15 @@ func (s *Server) servePair(ctx context.Context, ws *wsConn, ip string, nonce, da
 		}
 	}
 	if value == "" {
-		fail(proto.ErrAuthFailed, "this relay cannot pair here: behind a TLS proxy it needs its public wss:// address (squatter_public_url)")
+		fail(proto.ErrAuthFailed, "this relay cannot pair here: behind a TLS proxy it needs its public wss:// address (/relay address, or squatter_public_url)")
+		return
+	}
+	if start.With == withPassphrase {
+		s.servePassphrase(ctx, ws, ip, browserOrigin, start, bind, value, nonce, fail)
+		return
+	}
+	if start.With != "" {
+		fail(proto.ErrBadRequest, "malformed pair.start")
 		return
 	}
 	codes, err := s.cfg.Auth.PairStart(ip)

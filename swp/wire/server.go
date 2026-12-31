@@ -70,6 +70,9 @@ type ServerConfig struct {
 	WriteTimeout time.Duration // one blocked write (default 10s)
 	PingInterval time.Duration // default 20s
 	PongTimeout  time.Duration // default 60s
+	// AccountPairing says, when it is asked, whether a device may now pair with the relay passphrase
+	// (passphrase.go). Nil: never.
+	AccountPairing func() (AccountPairing, bool)
 }
 
 const maxPreAuth = 64
@@ -440,7 +443,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	env, err := proto.ParseEnvelope(data)
 	if err == nil && env.T == TPairStart {
-		s.servePair(ctx, ws, s.clientIP(r), nonce, data, fail)
+		s.servePair(ctx, ws, s.clientIP(r), r.Header.Get("Origin"), nonce, data, fail)
 		return
 	}
 	if err != nil || env.T != THello {
