@@ -17,6 +17,17 @@ import (
 
 const mod = "github.com/waypointmu/waypointmu/"
 
+// crossBindingTests are the Lua binding's tests that drive the JavaScript binding too.
+var crossBindingTests = map[string]bool{
+	"lang/lua/abi_parity_test.go":    true,
+	"lang/lua/contract_rigs_test.go": true,
+	"lang/lua/contract_test.go":      true,
+	"lang/lua/gfx_parity_test.go":    true,
+	"lang/lua/json_test.go":          true,
+	"lang/lua/parity_guard_test.go":  true,
+	"lang/lua/slot_parity_test.go":   true,
+}
+
 func TestImportDirections(t *testing.T) {
 	root := filepath.Join("..", "..")
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -28,10 +39,6 @@ func TestImportDirections(t *testing.T) {
 			return err
 		}
 		rel, _ := filepath.Rel(root, path)
-		// the one test that has to run two bindings side by side: it proves they draw the same bytes
-		if filepath.ToSlash(rel) == "lang/lua/gfx_parity_test.go" {
-			return nil
-		}
 		pkg := filepath.ToSlash(filepath.Dir(rel))
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
@@ -44,6 +51,10 @@ func TestImportDirections(t *testing.T) {
 			}
 			dep := strings.TrimPrefix(p, mod)
 			if msg := violation(pkg, dep); msg != "" {
+				// the tests that have to run both bindings side by side, to prove they behave the same
+				if crossBindingTests[filepath.ToSlash(rel)] && dep == "lang/js" {
+					continue
+				}
 				t.Errorf("%s imports %s: %s", rel, dep, msg)
 			}
 		}
@@ -62,7 +73,8 @@ func layer(pkg string) string {
 		return "front"
 	case pkg == "app", strings.HasPrefix(pkg, "app/"):
 		return "app"
-	case strings.HasPrefix(pkg, "internal/"), strings.HasPrefix(pkg, "cmd/"), pkg == ".", pkg == "headless":
+	case strings.HasPrefix(pkg, "internal/"), strings.HasPrefix(pkg, "cmd/"), pkg == ".", pkg == "headless", pkg == "clirun":
+		// (clirun is the shell entry point the terminal client calls: it assembles a host)
 		return "top"
 	}
 	return "engine"

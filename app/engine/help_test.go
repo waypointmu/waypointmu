@@ -76,29 +76,8 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range names {
-		if n == "developertools" {
-			continue // another name of /devtools; its page belongs in the help library
-		}
-		if n == "emojitype" {
-			continue // the help library's page was terminal-only; the next help release has it for both
-		}
-		if n == "paths" || n == "override" {
-			continue // /paths and /override explain themselves; their help pages are still to be written (waypointmu-libs/help)
-		}
-		if n == "update" || n == "restart" || n == "reboot" {
-			continue // the pages are written (waypointmu-libs/help/files/topics/cmd-update.md, cmd-restart.md); the next help release has them
-		}
-		if n == "charset" {
-			continue // the page is written (waypointmu-libs/help/files/topics/cmd-charset.md); the next help release has it
-		}
 		if n == "charset_menu" {
 			continue // for cairn-charset.tf, not typed; described on the /charset page (next help release)
-		}
-		if n == "a11y" {
-			continue // documented in waypointmu-ui-common/docs/accessibility-tf-hooks.md; the help library's page (cmd-a11y.md) is still to be written
-		}
-		if n == "wpmu_menu" {
-			continue // the page is written (waypointmu-libs/help/files/topics/cmd-wpmu-menu.md); the next help release has it
 		}
 		if n == objeditCommand {
 			// the object editor is a package; the help library's page for it is still to be released

@@ -60,6 +60,7 @@ function start(api) end`); err != nil {
 			t.Fatalf("never settled: %s", base.logText())
 		}
 		loop.RunUntilIdle()
+		base.advance(time.Millisecond) // a waiting script resumes on the host's clock
 		time.Sleep(time.Millisecond)
 	}
 	logs := base.logText()

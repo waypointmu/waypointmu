@@ -367,7 +367,8 @@ func TestHostileGlobalWalk(t *testing.T) {
 	}
 	// the bridges the realm is allowed to have (each checks in Go: see TestHostileBridgeForgery and
 	// TestFastHostPathDifferentialHostile); a new one must be added here on purpose
-	if len(internalNames) > 15 {
+	// (the three __wpmu_cli entries are how the host calls a shell entry point in its own realm)
+	if len(internalNames) > 18 {
 		t.Errorf("%d internal globals: %v", len(internalNames), internalNames)
 	}
 	for _, g := range w.Getters {

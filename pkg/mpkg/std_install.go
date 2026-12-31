@@ -546,8 +546,17 @@ func (m *Manager) stdUpdate(world, id string, done Done) {
 	}
 	g, r, err := m.stdNeed(id)
 	if err != nil {
-		done.call("", err)
-		return
+		// a library that packages brought with them is not in the package list
+		lib, ok := m.stdDependency(world, id)
+		if !ok {
+			done.call("", err)
+			return
+		}
+		if g, err = m.Std(); err != nil {
+			done.call("", err)
+			return
+		}
+		r = lib
 	}
 	if r.Linked != "" {
 		done.call(m.stdReload(world, id))
@@ -712,6 +721,38 @@ func (m *Manager) stdDependants(ids []string) []string {
 	return out
 }
 
+// stdDependency is the record of something a package requires: the listed one, else the library
+// index's. A library installed as a dependency is listed there and not with the packages
+// (stdRecordsRaw), and it still updates with the packages that use it.
+func (m *Manager) stdDependency(world, id string) (gmcpkg.Installed, bool) {
+	if r, ok := m.stdGet(world, id); ok {
+		return r, true
+	}
+	g, err := m.Std()
+	if err != nil {
+		return gmcpkg.Installed{}, false
+	}
+	list, err := g.List()
+	if err != nil {
+		return gmcpkg.Installed{}, false
+	}
+	world = m.canon(world)
+	var shared gmcpkg.Installed
+	found := false
+	for _, r := range list {
+		if r.ID != id || r.Foreign != nil || !stdOption[bool](r, pkg.LibOption) {
+			continue
+		}
+		if r.World == world {
+			return r, true
+		}
+		if r.World == "" {
+			shared, found = r, true
+		}
+	}
+	return shared, found
+}
+
 // stdLibrariesOf are the libraries that the packages among recs need.
 func (m *Manager) stdLibrariesOf(recs []Record) []string {
 	var out []string
@@ -721,7 +762,7 @@ func (m *Manager) stdLibrariesOf(recs []Record) []string {
 			continue
 		}
 		for _, l := range r.Requires {
-			if dep, ok := m.stdGet(l.World, l.ID); ok && dep.Kind == "library" && !slices.Contains(out, dep.ID) {
+			if dep, ok := m.stdDependency(l.World, l.ID); ok && dep.Kind == "library" && !slices.Contains(out, dep.ID) {
 				out = append(out, dep.ID)
 			}
 		}
