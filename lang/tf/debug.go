@@ -3,6 +3,9 @@
 package tf
 
 import (
+	"errors"
+	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,9 +18,12 @@ import (
 	"github.com/waypointmu/waypointmu/tfe"
 )
 
+// fileID starts the debugger's id of a loaded file.
+const fileID = "tf:file/"
+
 // DebugAgent is the TF context's debugger (docs/design/24-execution-contexts.md, sections 3 and
 // 4.2): it traces macro calls and commands, serves logpoints, and reports breakpoints on macros,
-// commands and statement rows. It attaches to the script engine's debugger while there is
+// commands, file lines and statement rows. It attaches to the script engine's debugger while there is
 // something to watch. A breakpoint, step or pause holds a run the client gave to the engine's
 // queue: a typed line, a game line, a key, a timer. Where a run cannot be held (a nested or
 // direct call) it logs "[would pause]". Its methods run on the engine loop.
@@ -68,20 +74,78 @@ func (a *DebugAgent) detach() {
 func (a *DebugAgent) Context() string { return "tf" }
 func (a *DebugAgent) Lang() string    { return "tf" }
 
+// Scripts are the loaded files: the startup rc, what /load and /require read, the bundled and
+// package files. Macros typed at the prompt and key bindings are not scripts.
 func (a *DebugAgent) Scripts() []debug.Script {
 	var out []debug.Script
-	for _, m := range a.in.Macros() {
-		if m.Name == "" || m.Body == "" {
-			continue
+	a.withDebugger(func(d *engine.Debugger) {
+		for _, f := range d.Scripts() {
+			if f.Hidden {
+				continue
+			}
+			text, err := d.SourceText(f.File)
+			if err != nil {
+				continue
+			}
+			out = append(out, debug.Script{ID: fileID + f.File, Ctx: "tf", Lang: "tf", Path: f.File,
+				Lines: strings.Count(strings.TrimSuffix(text, "\n"), "\n") + 1})
 		}
-		out = append(out, debug.Script{ID: "tf:macro/" + m.Name, Ctx: "tf", Lang: "tf", Name: m.Name,
-			Lines: len(tfe.SplitBody(m.Body))})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	})
+	nameScripts(out)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
+// nameScripts names each file as the Lua and JS lists do: a package's file by package and path, any
+// other by its own name, with its folder where two share one.
+func nameScripts(list []debug.Script) {
+	seen := map[string]int{}
+	for i := range list {
+		p := filepath.ToSlash(list[i].Path)
+		list[i].Name = path.Base(p)
+		if _, in, ok := strings.Cut(p, "/packages/"); ok {
+			list[i].Name = in
+		}
+		seen[list[i].Name]++
+	}
+	for i := range list {
+		if p := filepath.ToSlash(list[i].Path); seen[list[i].Name] > 1 {
+			list[i].Name = path.Join(path.Base(path.Dir(p)), path.Base(p))
+		}
+	}
+}
+
+// withDebugger calls f with the engine's debugger, attaching one for the call when none is.
+func (a *DebugAgent) withDebugger(f func(*engine.Debugger)) {
+	if a.dbg != nil {
+		f(a.dbg)
+		return
+	}
+	d, err := a.in.Engine().AttachDebugger(lang.Viewer{Name: "devtools"}, engine.DebugHooks{})
+	if err != nil {
+		return
+	}
+	defer d.Detach()
+	f(d)
+}
+
+// Source is a loaded file's text, or a macro's body as statement rows: a frame of a macro that no
+// file holds names it.
 func (a *DebugAgent) Source(id string) (debug.Source, error) {
+	if file, ok := strings.CutPrefix(id, fileID); ok {
+		var text string
+		err := errors.New("TF cannot be read now")
+		a.withDebugger(func(d *engine.Debugger) { text, err = d.SourceText(file) })
+		if err != nil {
+			return debug.Source{}, debug.Errorf(debug.ErrNotFound, "%v", err)
+		}
+		return debug.Source{Script: id, Text: text}, nil
+	}
 	name, ok := strings.CutPrefix(id, "tf:macro/")
 	if !ok {
 		return debug.Source{}, debug.Errorf(debug.ErrNotFound, "no TF script %s", id)
@@ -138,6 +202,9 @@ func (a *DebugAgent) rehook() {
 			b = lang.Breakpoint{Kind: lang.BreakMacro, Name: bp.TFMacro.Name}
 		case bp.TFCommand != nil:
 			b = lang.Breakpoint{Kind: lang.BreakCommand, Name: bp.TFCommand.Name}
+		case bp.Location != nil && strings.HasPrefix(bp.Location.Script, fileID) && bp.Location.Line > 0:
+			b = lang.Breakpoint{Kind: lang.BreakLine, File: strings.TrimPrefix(bp.Location.Script, fileID),
+				Line: bp.Location.Line}
 		case bp.Location != nil && bp.Location.Row != nil:
 			name, ok := strings.CutPrefix(bp.Location.Script, "tf:macro/")
 			if !ok {
@@ -259,7 +326,7 @@ func (a *DebugAgent) stop(ev lang.StopEvent) lang.DebugAction {
 		return lang.DebugContinue
 	}
 	if !ev.CanPause {
-		p := debug.LogpointParams{Frame: frame(ev.Frame), WouldPause: true, Why: ev.WhyNot,
+		p := debug.LogpointParams{Frame: a.frame(ev.Frame), WouldPause: true, Why: ev.WhyNot,
 			Text: ev.Frame.Statement, Scopes: a.scopes(0)}
 		if len(breaks) > 0 {
 			p.BP = breaks[0]
@@ -277,7 +344,7 @@ func (a *DebugAgent) notifyPaused() {
 		return
 	}
 	for i, f := range a.dbg.Frames() {
-		x := frame(f)
+		x := a.frame(f)
 		x.Index = i
 		a.held.Frames = append(a.held.Frames, x)
 	}
@@ -330,14 +397,25 @@ func (a *DebugAgent) hit(bp *debug.Breakpoint, at lang.Frame) bool {
 	if err != nil {
 		text = bp.LogMessage + " (" + err.Error() + ")"
 	}
-	a.srv.NotifyLogpoint(a, debug.LogpointParams{BP: bp.ID, Frame: frame(at), Text: text})
+	a.srv.NotifyLogpoint(a, debug.LogpointParams{BP: bp.ID, Frame: a.frame(at), Text: text})
 	return false
 }
 
-func frame(at lang.Frame) debug.Frame {
+// frame places at in its file's lines; what no loaded file holds (a macro typed at the prompt) is
+// placed by its macro's statement row.
+func (a *DebugAgent) frame(at lang.Frame) debug.Frame {
 	f := debug.Frame{Lang: "tf", Name: at.Name, Stmt: at.Statement, Script: at.Script}
-	if at.Name != "" {
+	if at.File != "" && at.Line > 0 && a.dbg != nil {
+		if _, err := a.dbg.SourceText(at.File); err == nil {
+			f.Script, f.Line = fileID+at.File, at.Line
+			return f
+		}
+	}
+	switch {
+	case at.Name != "":
 		f.Script = "tf:macro/" + at.Name
+	case strings.HasPrefix(f.Script, fileID): // "<typed>" and the like: no file to show
+		f.Script = ""
 	}
 	r := at.Row
 	f.Row = &r

@@ -234,10 +234,10 @@ A **script** is something with source a breakpoint can name:
 |---|---|
 | Lua | a chunk with a source name: a package file (`pkg/init.lua`), a world script file, a console chunk, Mudlet script items (`mudlet:<package>/<item path>`) |
 | JS | a module or script file, a console chunk |
-| TF | each user macro, as `tf:macro/<name>` (its body split into statement rows by `gtfparser.SplitBody`); each loaded file as `tf:file/<path>` |
+| TF | each loaded file, as `tf:file/<path>` (startup files, `/load`, `/require`, bundled and package files); breakpoints and frames are file lines. A macro no file holds (typed at the prompt) is not listed: a pause in it names `tf:macro/<name>`, its body split into statement rows |
 
 `{"id": "lua:pkg/init.lua", "ctx": "world:Achaea", "lang": "lua", "name": "init.lua", "path": "pkg/init.lua", "lines": 214}`.
-`Debugger.getSource{script}` returns the text (for a TF macro: the rows).
+`Debugger.getSource{script}` returns the text (for a `tf:macro/` script: the rows).
 
 ### 3.3 Domains and methods
 
