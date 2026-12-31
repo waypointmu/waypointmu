@@ -138,7 +138,7 @@ func TestExportAdoptCarriesTheConnection(t *testing.T) {
 	st, nc := ex[0].State, ex[0].Transport.(net.Conn)
 	r.srv.Abandon()
 	// the new server: same backend and auth, a fresh Server; the client is adopted over the same socket
-	srv2 := NewServer(ServerConfig{Backend: r.fb, Auth: r.as, ServerName: "squatterd/test"})
+	srv2 := NewServer(ServerConfig{Backend: r.fb, Auth: r.as, ServerName: "wpmu/test"})
 	defer srv2.Close()
 	np, err := srv2.Adopt(st, nc)
 	if err != nil {
@@ -182,7 +182,7 @@ func (r *rig) dialTo(s *Server, opts ClientOptions) (*Client, error) {
 	ts := httptest.NewServer(s.Handler())
 	r.t.Cleanup(ts.Close)
 	rr := *r
-	rr.url = "ws" + strings.TrimPrefix(ts.URL, "http") + "/swp"
+	rr.url = "ws" + strings.TrimPrefix(ts.URL, "http") + "/tfsp"
 	return rr.dial(opts)
 }
 

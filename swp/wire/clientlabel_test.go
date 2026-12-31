@@ -19,7 +19,7 @@ func TestHelloLabelReachesThePeer(t *testing.T) {
 		{"WaypointMU Client", "  Home\nMac ", control.Client{Kind: "desktop", Name: "Home Mac"}},
 		{"wpmu", "", control.Client{Kind: "terminal"}},
 		{"WaypointMU Web", "Work", control.Client{Kind: "web", Name: "Work"}},
-		{"SquatClient", "", control.Client{}},
+		{"some other app", "", control.Client{}},
 	}
 	for _, c := range cases {
 		cl, err := r.dial(ClientOptions{ClientName: c.name, Label: c.label})

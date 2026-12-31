@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -79,10 +77,6 @@ func (c *Client) Features() []string { return append([]string(nil), c.features..
 // ---------------------------------------------------------------- events
 
 type (
-	// ControlState is control.state: who may type into / run triggers for a session.
-	ControlState struct{ ControlStateMsg }
-	// ControlPending says a device asked for control and TinyFugue's user has not answered yet.
-	ControlPending struct{ ControlPendingMsg }
 	// WorldChanged says a world record was created, edited or deleted.
 	WorldChanged struct{ WorldChangedMsg }
 	// State is a snapshot of the latest GMCP and MSDP data of a session.
@@ -95,11 +89,9 @@ type (
 	}
 )
 
-func (State) isEvent()          {}
-func (ControlState) isEvent()   {}
-func (ControlPending) isEvent() {}
-func (WorldChanged) isEvent()   {}
-func (Ext) isEvent()            {}
+func (State) isEvent()        {}
+func (WorldChanged) isEvent() {}
+func (Ext) isEvent()          {}
 
 // okMsg is the reply to requests that have nothing else to say (gmcp.send).
 type okMsg struct {
@@ -111,13 +103,6 @@ const TOK = "ok"
 
 func (c *Client) handleExt(env proto.Envelope, data []byte) {
 	switch env.T {
-	case TControlState:
-		var m ControlStateMsg
-		if json.Unmarshal(data, &m) != nil {
-			return
-		}
-		c.resolve(m.ReqID, m)   // the requester gets its answer...
-		c.emit(ControlState{m}) // ...and everyone, the requester included, sees the change
 	case TState:
 		var m StateMsg
 		if json.Unmarshal(data, &m) != nil {
@@ -125,11 +110,6 @@ func (c *Client) handleExt(env proto.Envelope, data []byte) {
 		}
 		if !c.resolve(m.ReqID, m) {
 			c.emit(State{m})
-		}
-	case TControlPending:
-		var m ControlPendingMsg
-		if json.Unmarshal(data, &m) == nil {
-			c.emit(ControlPending{m})
 		}
 	case TWorldChanged:
 		var m WorldChangedMsg
@@ -146,16 +126,6 @@ func (c *Client) handleExt(env proto.Envelope, data []byte) {
 		}
 	case TExecResult:
 		var m ExecResultMsg
-		if json.Unmarshal(data, &m) == nil {
-			c.resolve(m.ReqID, m)
-		}
-	case TScriptResult:
-		var m ScriptResultMsg
-		if json.Unmarshal(data, &m) == nil {
-			c.resolve(m.ReqID, m)
-		}
-	case TScriptList:
-		var m ScriptListMsg
 		if json.Unmarshal(data, &m) == nil {
 			c.resolve(m.ReqID, m)
 		}
@@ -179,43 +149,6 @@ func (c *Client) ext(ctx context.Context, t string, build func(id string) map[st
 		m["v"], m["t"], m["id"] = proto.Version, t, id
 		return m
 	})
-}
-
-// ControlSet changes one control axis ("input" or "automation") of a session
-// ("*" for all). With squat_takeover=ask in TinyFugue it waits for its user.
-//
-// Deprecated: control.set is retired (docs/design/38); a relay of ours changes nothing because
-// of it. Use the control lock.
-func (c *Client) ControlSet(ctx context.Context, session, axis, mode string) (ControlStateMsg, error) {
-	v, err := c.ext(ctx, TControlSet, func(string) map[string]any {
-		return map[string]any{"session": session, "axis": axis, "mode": mode}
-	})
-	if err != nil {
-		return ControlStateMsg{}, err
-	}
-	return v.(ControlStateMsg), nil
-}
-
-// ControlPreset applies "viewer", "copilot", "takeover" or "full".
-//
-// Deprecated: control.set is retired (docs/design/38); see ControlSet.
-func (c *Client) ControlPreset(ctx context.Context, session, preset string) (ControlStateMsg, error) {
-	v, err := c.ext(ctx, TControlSet, func(string) map[string]any {
-		return map[string]any{"session": session, "preset": preset}
-	})
-	if err != nil {
-		return ControlStateMsg{}, err
-	}
-	return v.(ControlStateMsg), nil
-}
-
-// ControlGet reads the control state of one session.
-func (c *Client) ControlGet(ctx context.Context, session string) (ControlStateMsg, error) {
-	v, err := c.ext(ctx, TControlGet, func(string) map[string]any { return map[string]any{"session": session} })
-	if err != nil {
-		return ControlStateMsg{}, err
-	}
-	return v.(ControlStateMsg), nil
 }
 
 // Worlds lists TinyFugue's world records (never with passwords).
@@ -312,37 +245,6 @@ func (c *Client) GetState(ctx context.Context, session string) (StateMsg, error)
 		return StateMsg{}, err
 	}
 	return v.(StateMsg), nil
-}
-
-// PutScript uploads a script file to TinyFugue and, with load, runs it. Admin
-// devices only, and only when TinyFugue has squat_scripts on.
-func (c *Client) PutScript(ctx context.Context, name, content string, load bool) (ScriptResultMsg, error) {
-	v, err := c.ext(ctx, TScriptPut, func(string) map[string]any {
-		return map[string]any{"name": name, "content": content, "load": load}
-	})
-	if err != nil {
-		return ScriptResultMsg{}, err
-	}
-	return v.(ScriptResultMsg), nil
-}
-
-// ListScripts lists the scripts stored in TinyFugue's scripts directory.
-func (c *Client) ListScripts(ctx context.Context) ([]ScriptInfo, error) {
-	v, err := c.ext(ctx, TScriptList, func(string) map[string]any { return map[string]any{} })
-	if err != nil {
-		return nil, err
-	}
-	out := v.(ScriptListMsg).Scripts
-	if out == nil {
-		out = []ScriptInfo{}
-	}
-	return out, nil
-}
-
-// DeleteScript removes a stored script file.
-func (c *Client) DeleteScript(ctx context.Context, name string) error {
-	_, err := c.ext(ctx, TScriptDelete, func(string) map[string]any { return map[string]any{"name": name} })
-	return err
 }
 
 // RenameWorld gives a TinyFugue world record a new name.

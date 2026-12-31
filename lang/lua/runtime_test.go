@@ -549,12 +549,3 @@ func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 		t.Fatalf("lines = %v", v)
 	}
 }
-
-// squat.* is a deprecated alias of wpmu.*: the same table, so older scripts keep working.
-func TestSquatAliasIsTheSameTable(t *testing.T) {
-	r, h := newRT(t, Options{})
-	mustLoad(t, r, `assert(squat == wpmu); squat.send("old", "w")`)
-	if want := []sent{{"w", "old"}}; !reflect.DeepEqual(h.sends, want) {
-		t.Fatalf("sends = %v, want %v", h.sends, want)
-	}
-}

@@ -15,7 +15,7 @@ var knownEvents = map[string]bool{
 	"var":           true, // a TinyFugue variable changed: wpmu.on("var", [pattern,] fn), fn({name, value, old})
 }
 
-// buildAPI constructs the `wpmu` API table (alias `squat`) for one script environment.
+// buildAPI constructs the `wpmu` API table for one script environment.
 // Every function runs on the VM goroutine with r.mu held.
 func (r *Runtime) buildAPI(so *scriptEnv) *glua.LTable {
 	L := r.L

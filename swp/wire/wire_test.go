@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -92,14 +90,14 @@ func newRig(t *testing.T, mod func(*ServerConfig)) *rig {
 		t.Fatal(err)
 	}
 	fb := &fakeBackend{}
-	cfg := ServerConfig{Backend: fb, Auth: as, ServerName: "squatterd/test"}
+	cfg := ServerConfig{Backend: fb, Auth: as, ServerName: "wpmu/test"}
 	if mod != nil {
 		mod(&cfg)
 	}
 	srv := NewServer(cfg)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() { ts.Close(); srv.Close() })
-	return &rig{t: t, fb: fb, as: as, srv: srv, ts: ts, url: "ws" + strings.TrimPrefix(ts.URL, "http") + "/swp"}
+	return &rig{t: t, fb: fb, as: as, srv: srv, ts: ts, url: "ws" + strings.TrimPrefix(ts.URL, "http") + "/tfsp"}
 }
 
 func (r *rig) dial(opts ClientOptions) (*Client, error) {
@@ -156,7 +154,7 @@ func TestHandshakeAndRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if c.ServerName() != "squatterd/test" || len(c.DeviceID()) != 16 || len(c.Sessions()) != 1 {
+	if c.ServerName() != "wpmu/test" || len(c.DeviceID()) != 16 || len(c.Sessions()) != 1 {
 		t.Fatalf("welcome: %q %q %v", c.ServerName(), c.DeviceID(), c.Sessions())
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -228,7 +226,7 @@ func TestInsecureRefused(t *testing.T) {
 	if _, err := Dial(ctx, r.url, ClientOptions{Key: key}); !errors.Is(err, ErrInsecure) {
 		t.Fatalf("no flag: %v", err)
 	}
-	if _, err := Dial(ctx, "ws://example.org:10327/swp", ClientOptions{Key: key, InsecureLoopback: true}); !errors.Is(err, ErrInsecure) {
+	if _, err := Dial(ctx, "ws://example.org:10328/tfsp", ClientOptions{Key: key, InsecureLoopback: true}); !errors.Is(err, ErrInsecure) {
 		t.Fatalf("non-loopback: %v", err)
 	}
 	if _, err := Dial(ctx, "http://x", ClientOptions{Key: key}); err == nil {

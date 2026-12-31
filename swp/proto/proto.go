@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 // Package proto defines the data types shared by every part of SWP: styled text spans, output entries (lines, GMCP), session
 // descriptions and the SWP v1 wire messages (see docs/PROTOCOL.md).
 //
@@ -21,17 +19,11 @@ import (
 // Version is the SWP protocol version.
 const Version = 1
 
-// DefaultPort is the default listen port of a "squatterd" kind server.
-const DefaultPort = 10327
-
 // DefaultTFPort is the relay's default listen port (kind "tf-squatterd").
 const DefaultTFPort = 10328
 
-// Server kinds announced in challenge/welcome.
-const (
-	KindSquatterd   = "squatterd"
-	KindTFSquatterd = "tf-squatterd"
-)
+// KindTFSquatterd is the server kind announced in challenge/welcome.
+const KindTFSquatterd = "tf-squatterd"
 
 // ---------------------------------------------------------------- Color
 

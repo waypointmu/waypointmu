@@ -261,10 +261,10 @@ func newRig(t *testing.T, tlsOn bool, mod func(*wire.ServerConfig)) *rig {
 		r.ts.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 		r.ts.StartTLS()
 		r.fp = fp
-		r.url = "wss" + strings.TrimPrefix(r.ts.URL, "https") + "/swp"
+		r.url = "wss" + strings.TrimPrefix(r.ts.URL, "https") + "/tfsp"
 	} else {
 		r.ts = httptest.NewServer(ws.Handler())
-		r.url = "ws" + strings.TrimPrefix(r.ts.URL, "http") + "/swp"
+		r.url = "ws" + strings.TrimPrefix(r.ts.URL, "http") + "/tfsp"
 	}
 	t.Cleanup(func() { r.ts.Close(); ws.Close() })
 	return r

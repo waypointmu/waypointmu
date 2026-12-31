@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -36,9 +34,9 @@ type ServerConfig struct {
 	ServerName string // e.g. "wpmu/0.5.0"
 	Logger     *slog.Logger
 
-	// Kind is announced in challenge/welcome ("" means "squatterd").
+	// Kind is announced in challenge/welcome ("" means "tf-squatterd").
 	Kind string
-	// Path is the WebSocket endpoint (default "/swp"; kind "tf-squatterd" uses "/tfsp").
+	// Path is the WebSocket endpoint (default "/tfsp").
 	Path string
 	// ExtraFeatures are advertised in welcome in addition to the backend-derived ones.
 	ExtraFeatures []string
@@ -113,8 +111,11 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.PongTimeout <= 0 {
 		cfg.PongTimeout = 60 * time.Second
 	}
+	if cfg.Kind == "" {
+		cfg.Kind = proto.KindTFSquatterd
+	}
 	if cfg.ServerName == "" {
-		cfg.ServerName = "squatterd/dev"
+		cfg.ServerName = "wpmu/dev"
 	}
 	log := cfg.Logger
 	if log == nil {
@@ -128,12 +129,12 @@ type discard struct{}
 
 func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
-// Handler returns the HTTP handler serving /swp.
+// Handler returns the HTTP handler serving the SWP endpoint.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	path := s.cfg.Path
 	if path == "" {
-		path = "/swp"
+		path = "/tfsp"
 	}
 	mux.HandleFunc(path, s.serveWS)
 	if u, err := url.Parse(s.cfg.PublicURL); err == nil && u.Path != "" && u.Path != "/" && u.Path != path {

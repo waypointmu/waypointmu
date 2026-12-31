@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -47,7 +45,7 @@ type ClientOptions struct {
 	SSH        *SSHLogin
 	PairCode   string // one-time pairing code (first connect only)
 	DeviceName string
-	ClientName string // default "SquatClient"
+	ClientName string // default "WaypointMU"
 	// Label is the player's own name for this client, sent in hello.label ("" = none).
 	Label             string
 	Caps              proto.Caps
@@ -60,7 +58,7 @@ type ClientOptions struct {
 	// TLSTune, if set, may adjust the TLS configuration of a wss:// connection (cipher suites, versions) after the
 	// fingerprint pinning is in place; used by tests of what a restricted client does.
 	TLSTune func(*tls.Config)
-	// ExpectKind, if set (a kind, "squatterd" or "tf-squatterd"), makes Dial refuse a server
+	// ExpectKind, if set (a kind, "tf-squatterd"), makes Dial refuse a server
 	// of another kind BEFORE the public key is sent (see KindMismatchError). It also
 	// picks the default endpoint path (/swp or /tfsp).
 	// Ext announces protocol extensions in hello, e.g. {"gtf": {"v":1,"features":[...]}} (docs/SWP-GTF.md).
@@ -240,10 +238,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		return nil, fmt.Errorf("wire: bad url: %w", err)
 	}
 	if u.Path == "" || u.Path == "/" {
-		u.Path = "/swp"
-		if opts.ExpectKind == proto.KindTFSquatterd {
-			u.Path = "/tfsp"
-		}
+		u.Path = "/tfsp"
 	}
 	hc := &http.Client{}
 	c := &Client{events: make(chan Event, max(opts.EventBuffer, 256)), done: make(chan struct{}),
@@ -293,7 +288,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	}
 	c.kind = ch.Kind
 	if c.kind == "" {
-		c.kind = proto.KindSquatterd
+		c.kind = proto.KindTFSquatterd
 	}
 	if opts.ExpectKind != "" && opts.ExpectKind != c.kind {
 		return nil, &KindMismatchError{Want: opts.ExpectKind, Got: c.kind}
@@ -324,7 +319,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	}
 	name := opts.ClientName
 	if name == "" {
-		name = "SquatClient"
+		name = "WaypointMU"
 	}
 	caps := opts.Caps
 	hello := Hello{V: proto.Version, T: THello, Client: name, DeviceName: opts.DeviceName, Label: control.CleanName(opts.Label),
@@ -835,7 +830,7 @@ func (c *Client) HasFeature(name string) bool {
 // secret is never sent to a daemon that would store it.
 func (c *Client) SendSecret(ctx context.Context, session, text string) error {
 	if !c.HasFeature(FeatureNoEcho) {
-		return &ProtoError{Code: proto.ErrBadRequest, Message: "this squatterd is too old to hide secrets: update it (needs noEcho)"}
+		return &ProtoError{Code: proto.ErrBadRequest, Message: "this relay is too old to hide secrets: update it (needs noEcho)"}
 	}
 	return c.write(ctx, struct {
 		V int    `json:"v"`

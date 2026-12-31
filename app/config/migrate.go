@@ -1,8 +1,7 @@
 package config
 
 // migrate.go: the client's files moved into ~/.wpmu (store.go). Migrate reads the old places once:
-// the folder the client used before (<config dir>/WaypointMU), else
-// <config dir>/SquatClient, never changing either.
+// the folder the client used before (<config dir>/WaypointMU), never changing it.
 
 import (
 	"encoding/json"
@@ -15,7 +14,7 @@ import (
 	"github.com/waypointmu/waypointmu/tfe"
 )
 
-// legacy files: worlds.json, settings.json, window.json, squatters.json, files.json (version 1).
+// the old folder's files: worlds.json, settings.json, window.json, squatters.json, files.json (version 1).
 type legacyData struct {
 	worlds     []World
 	squatters  []Squatter

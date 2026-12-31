@@ -177,7 +177,7 @@ type scriptEnv struct {
 // newEnv creates a fresh environment table: cloned libraries (so a script
 // altering `string` or `table` cannot affect others), the safe base functions,
 // env-bound loadstring/load, a controlled require, a logging print and the
-// plugin's own `wpmu` API table (also reachable as the deprecated `squat`).
+// plugin's own `wpmu` API table.
 func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 	L := r.L
 	so := &scriptEnv{name: name, dir: dir, modules: map[string]glua.LValue{}, loading: map[string]bool{}}
@@ -257,8 +257,7 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 		env.RawSetString(ns, api.RawGetString(ns))
 		api.RawSetString(ns, glua.LNil)
 	}
-	r.jsonHelpers(so)              // json.go: null, array and object
-	env.RawSetString("squat", api) // deprecated alias for older scripts; same table
+	r.jsonHelpers(so) // json.go: null, array and object
 	so.gnext = r.gnextTable(L, so)
 	env.RawSetString("gnext", so.gnext)
 	return so

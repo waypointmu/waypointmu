@@ -405,7 +405,7 @@ end`); err != nil {
 // oneRuntime is the registry's Lua stage over a single runtime.
 type oneRuntime struct{ r *Runtime }
 
-func (o oneRuntime) Lang() string                         { return trigger.LangLua }
+func (o oneRuntime) Lang() string                                      { return trigger.LangLua }
 func (o oneRuntime) Compile(trigger.Pattern) (trigger.Compiled, error) { return nil, nil }
 
 func (o oneRuntime) Dispatch(kind trigger.Kind, _ []*trigger.Def, c *trigger.Context) bool {

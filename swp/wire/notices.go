@@ -5,7 +5,7 @@ package wire
 // notices.go: the control records and activity notices of the control model
 // (docs/design/38-control-and-observing.md, sections 8 and 9), feature "notices".
 //
-// Why "notices": the name "control" is the older control-model feature (FeatureControl,
+// Why "notices": the name "control" was an older control-model feature (FeatureControl,
 // control.get/set/state/pending) and stays that; this feature is separate and is never confused
 // with it. It is additive and negotiated like "ids": the holder announces it in welcome.features
 // when its Backend implements NoticeBackend (or ExtraFeatures lists it), a client opts in by

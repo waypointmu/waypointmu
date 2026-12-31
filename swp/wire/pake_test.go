@@ -77,7 +77,7 @@ func pairRig(t *testing.T, mod func(*ServerConfig)) (r *rig, address, fp string,
 			mod(c)
 		}
 	})
-	return r, "wss://127.0.0.1:" + tlsServe(t, cert, r.srv.Handler()) + "/swp", fp, pool
+	return r, "wss://127.0.0.1:" + tlsServe(t, cert, r.srv.Handler()) + "/tfsp", fp, pool
 }
 
 func pairNow(t *testing.T, address, code string, pool *x509.CertPool) (Paired, []byte, error) {
@@ -187,7 +187,7 @@ func impostor(t *testing.T, cert tls.Certificate, relay string, seen *[]string, 
 		go pipe(up, down, false)
 		pipe(down, up, true)
 	}))
-	return "wss://127.0.0.1:" + port + "/swp"
+	return "wss://127.0.0.1:" + port + "/tfsp"
 }
 
 func TestPairThroughAnImpostorFails(t *testing.T) {
@@ -238,11 +238,11 @@ func TestPairBehindAProxy(t *testing.T) {
 	back, _ := url.Parse(r.ts.URL)
 	proxy := &httputil.ReverseProxy{Rewrite: func(p *httputil.ProxyRequest) {
 		p.SetURL(back)
-		p.Out.URL.Path = "/swp" // the proxy strips its prefix
+		p.Out.URL.Path = "/tfsp" // the proxy strips its prefix
 		p.SetXForwarded()
 	}}
 	port := tlsServe(t, cert, proxy)
-	relayURL = "wss://localhost:" + port + "/relay/swp"
+	relayURL = "wss://localhost:" + port + "/relay/tfsp"
 
 	// not configured: refused with a reason, and no code spent
 	code, _, _ := r.as.NewPairing()

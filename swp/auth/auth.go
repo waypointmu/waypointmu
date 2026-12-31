@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 // Package auth implements SWP device authentication (docs/PROTOCOL.md
 // section 2): ed25519 device keys, a devices.json registry, one-time pairing
 // codes (pairing.json) and per-IP failure rate limiting.

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 // Package tlsutil creates and loads the daemon's TLS certificate and provides
 // the fingerprint / trust-on-first-use helpers used by SWP clients.
 //
@@ -57,7 +55,7 @@ func Generate() (certPEM, keyPEM []byte, err error) {
 	host, _ := os.Hostname()
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "squatterd", Organization: []string{"squatterd"}},
+		Subject:               pkix.Name{CommonName: "WaypointMU relay", Organization: []string{"WaypointMU"}},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().AddDate(10, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

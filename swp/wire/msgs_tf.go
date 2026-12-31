@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -12,60 +10,19 @@ import (
 )
 
 // TFSP extension messages (kind "tf-squatterd").
-const (
-	TControlGet   = "control.get"
-	TControlSet   = "control.set"
-	TControlState = "control.state"
-	TWorldList    = "world.list"
-)
+const TWorldList = "world.list"
 
 // Features advertised by kind "tf-squatterd".
 const (
-	FeatureTF      = "tf"
-	FeatureControl = "control"
-	FeatureWorlds  = "worlds"
+	FeatureTF     = "tf"
+	FeatureWorlds = "worlds"
 )
 
-// Control axes and modes.
+// The input and automation values of a session's proto.TFInfo.
 const (
-	AxisInput      = "input"
-	AxisAutomation = "automation"
-	ModeTF         = "tf"
-	ModeRemote     = "remote"
-	ModeBoth       = "both"
-	ModeClient     = "client"
+	ModeTF   = "tf"
+	ModeBoth = "both"
 )
-
-// ControlGetReq is control.get (Session empty = all sessions).
-type ControlGetReq struct {
-	ID      string `json:"id,omitempty"`
-	Session string `json:"session,omitempty"`
-}
-
-// ControlSetReq is control.set. Session "*" means every session. Either Preset
-// ("viewer", "copilot", "takeover", "full") or Axis+Mode is given.
-//
-// Deprecated: control.set is retired (docs/design/38). A relay of ours answers it with the real
-// state and changes nothing; control comes from the lock (head/control, front/remote feature lock).
-type ControlSetReq struct {
-	ID      string `json:"id,omitempty"`
-	Session string `json:"session"`
-	Axis    string `json:"axis,omitempty"`
-	Mode    string `json:"mode,omitempty"`
-	Preset  string `json:"preset,omitempty"`
-}
-
-// ControlStateMsg is control.state, sent to every client when anything changes.
-type ControlStateMsg struct {
-	V          int    `json:"v"`
-	T          string `json:"t"`
-	ReqID      string `json:"reqId,omitempty"`
-	Session    string `json:"session"`
-	Input      string `json:"input"`
-	Automation string `json:"automation"`
-	Device     string `json:"device,omitempty"`
-	DeviceName string `json:"deviceName,omitempty"`
-}
 
 // WorldListMsg is world.list (request has no fields; reply carries Worlds).
 type WorldListMsg struct {
@@ -76,36 +33,28 @@ type WorldListMsg struct {
 	Worlds []proto.TFWorld `json:"worlds"`
 }
 
-// More kind "tf-squatterd" messages: editing worlds, GMCP, remote commands, takeover requests.
+// More kind "tf-squatterd" messages: editing worlds, GMCP and remote commands.
 const (
-	TWorldPut       = "world.put"
-	TWorldDelete    = "world.delete"
-	TWorldRename    = "world.rename"
-	TWorldChanged   = "world.changed"
-	TGmcpSend       = "gmcp.send"
-	TExec           = "tf.exec"
-	TExecResult     = "tf.exec.result"
-	TControlPending = "control.pending"
-
-	TScriptPut    = "tf.script.put"
-	TScriptResult = "tf.script.result"
-	TScriptList   = "tf.script.list"
-	TScriptDelete = "tf.script.delete"
+	TWorldPut     = "world.put"
+	TWorldDelete  = "world.delete"
+	TWorldRename  = "world.rename"
+	TWorldChanged = "world.changed"
+	TGmcpSend     = "gmcp.send"
+	TExec         = "tf.exec"
+	TExecResult   = "tf.exec.result"
 )
 
 // Features advertised by kind "tf-squatterd" when the server supports them.
 const (
 	FeatureWorldEdit = "worldedit"
 	FeatureGmcp      = "gmcp"
-	FeatureExec      = "tfexec"  // remote commands are switched on in TinyFugue (squat_exec)
-	FeatureAsk       = "ask"     // TinyFugue asks its user before a takeover (squat_takeover=ask)
-	FeatureScripts   = "scripts" // script upload is switched on in TinyFugue (squat_scripts=safe|on)
+	FeatureExec      = "tfexec" // remote commands are switched on in the server
 )
 
 // WorldPutReq is world.put: create the world if Name is new, otherwise replace
 // every field of the existing record. The password is write-only: it is kept
 // unless Password is non-empty (set) or ClearPassword is true. MFile (a macro
-// file TinyFugue loads on connect, i.e. code) is only honoured for admins and
+// file loaded on connect, i.e. code) is only honoured for admins and
 // only when SetMFile is true; otherwise the stored one is kept.
 type WorldPutReq struct {
 	ID            string        `json:"id,omitempty"`
@@ -113,7 +62,7 @@ type WorldPutReq struct {
 	Password      string        `json:"password,omitempty"`
 	ClearPassword bool          `json:"clearPassword,omitempty"`
 	SetMFile      bool          `json:"setMfile,omitempty"`
-	Save          bool          `json:"save,omitempty"` // also run /saveworld in TinyFugue
+	Save          bool          `json:"save,omitempty"` // also run /saveworld
 }
 
 // WorldDeleteReq is world.delete (refused while the world is connected).
@@ -128,7 +77,7 @@ type WorldRenameReq struct {
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
 	NewName string `json:"newName"`
-	Save    bool   `json:"save,omitempty"` // also run /saveworld in TinyFugue
+	Save    bool   `json:"save,omitempty"` // also run /saveworld
 }
 
 // WorldChangedMsg is sent to every client after a world was created, edited or
@@ -158,8 +107,8 @@ type GmcpSendReq struct {
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
-// ExecReq is tf.exec: run a TinyFugue command line (it must start with "/").
-// Admin only, and only when TinyFugue has squat_exec on.
+// ExecReq is tf.exec: run a command line (it must start with "/").
+// Admin only, and only when the server has remote commands on.
 type ExecReq struct {
 	ID   string `json:"id,omitempty"`
 	Line string `json:"line"`
@@ -172,17 +121,6 @@ type ExecResultMsg struct {
 	ReqID string   `json:"reqId,omitempty"`
 	OK    bool     `json:"ok"`
 	Out   []string `json:"out"`
-}
-
-// ControlPendingMsg tells every client that a device asked for control and
-// TinyFugue's user has not answered yet (squat_takeover=ask).
-type ControlPendingMsg struct {
-	V          int    `json:"v"`
-	T          string `json:"t"`
-	Session    string `json:"session"`
-	Axis       string `json:"axis"`
-	Mode       string `json:"mode"`
-	DeviceName string `json:"deviceName,omitempty"`
 }
 
 // State snapshots: the latest value of every GMCP package and MSDP variable of
@@ -226,52 +164,4 @@ type MsdpSendReq struct {
 	ID      string         `json:"id,omitempty"`
 	Session string         `json:"session"`
 	Vars    map[string]any `json:"vars"`
-}
-
-// MaxScriptBytes bounds one uploaded script.
-const MaxScriptBytes = 256 * 1024
-
-// ScriptPutReq is tf.script.put: store a script file in TinyFugue's scripts
-// directory and, with Load, run it. Admin only, and only when TinyFugue has
-// squat_scripts=safe (sandboxed: no shell, files, new connections or Lua, also
-// when its macros run later) or on (TinyFugue's own rights). Name is letters,
-// digits, ".", "_", "-" and ends in ".tf"; putting the same name again replaces it.
-type ScriptPutReq struct {
-	ID      string `json:"id,omitempty"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	Load    bool   `json:"load,omitempty"`
-}
-
-// ScriptResultMsg is the reply to tf.script.put: Stored says the file is saved,
-// Loaded that TinyFugue loaded it without an error; Out is what TinyFugue printed.
-type ScriptResultMsg struct {
-	V      int      `json:"v"`
-	T      string   `json:"t"`
-	ReqID  string   `json:"reqId,omitempty"`
-	Stored bool     `json:"stored"`
-	Loaded bool     `json:"loaded"`
-	Out    []string `json:"out"`
-}
-
-// ScriptInfo describes one stored script.
-type ScriptInfo struct {
-	Name  string `json:"name"`
-	Size  int64  `json:"size"`
-	Mtime int64  `json:"mtime"` // unix milliseconds
-}
-
-// ScriptListMsg is the reply to tf.script.list.
-type ScriptListMsg struct {
-	V       int          `json:"v"`
-	T       string       `json:"t"`
-	ReqID   string       `json:"reqId,omitempty"`
-	Scripts []ScriptInfo `json:"scripts"`
-}
-
-// ScriptDeleteReq is tf.script.delete: remove the stored file. Macros it already
-// defined stay in TinyFugue until they are undefined or TinyFugue restarts.
-type ScriptDeleteReq struct {
-	ID   string `json:"id,omitempty"`
-	Name string `json:"name"`
 }

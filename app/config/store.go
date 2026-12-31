@@ -110,15 +110,6 @@ func OldDir() (string, error) {
 	return filepath.Join(d, "WaypointMU"), nil
 }
 
-// LegacyDir is <os user config dir>/SquatClient. Migrate reads it once.
-func LegacyDir() (string, error) {
-	d, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("config: %w", err)
-	}
-	return filepath.Join(d, "SquatClient"), nil
-}
-
 // HistoryDir is where the client keeps each world's command history.
 func HistoryDir(dir string) string { return filepath.Join(dir, "client-history") }
 

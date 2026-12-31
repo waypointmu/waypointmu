@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 // Package scrollback stores a session's output entries (proto.Line and
 // proto.GmcpMsg) stamped with a gapless sequence number starting at 1.
 //

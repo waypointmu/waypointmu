@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 package wire
 
 import (
@@ -82,7 +80,7 @@ type Challenge struct {
 	T      string `json:"t"`
 	Nonce  string `json:"nonce"`
 	Server string `json:"server"`
-	// Kind is "" or "squatterd", or "tf-squatterd" (TFSP, what wpmu announces).
+	// Kind is "tf-squatterd" (what wpmu announces).
 	// It is sent before hello so a client can refuse a mismatched server without
 	// revealing its public key.
 	Kind string `json:"kind,omitempty"`
@@ -127,8 +125,7 @@ type Welcome struct {
 // Optional features of the record-id model (docs/design/35, 36). FeatureIDs is built: the holder
 // announces it in welcome.features, and a client opts in by offering it in hello.offer
 // (wire.Client does); only then the holder sends welcome.holderId, SessionInfo.WorldID and Temp,
-// and honours world.refId and world.fresh. FeatureZlink is built (zlink.go). The control model's name is FeatureControl ("control", msgs_tf.go), also RESERVED for
-// kind "squatterd": only kind "tf-squatterd" announces it today.
+// and honours world.refId and world.fresh. FeatureZlink is built (zlink.go).
 const (
 	FeatureIDs = "ids"
 	// FeatureZlink is the optional compression of the relay-to-client link (zlink.go); MCCP never

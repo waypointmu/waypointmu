@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package lua is the Lua 5.1 binding (github.com/waypointmu/gopher-lua, pure Go) behind the `wpmu.*`
-// API; `squat.*` is a deprecated alias of the same table. Design: docs/design/07-lua-mudlet.md.
+// API. Design: docs/design/07-lua-mudlet.md.
 //
 // The package does no network or disk I/O. Everything a script can touch goes through the Host
 // (Output, World, Files, TF): send, echo, notify, timers, script files, TinyFugue.

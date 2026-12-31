@@ -1,6 +1,5 @@
 // Package config persists the WaypointMU Client's user data as JSON files in the OS
-// user-config directory (WaypointMU/; a SquatClient/ folder is imported once, see
-// ImportLegacy): worlds, settings, squatters and window
+// user-config directory (~/.wpmu/): worlds, settings, squatters and window
 // state. Writes are atomic (temp file + fsync + rename) and every file carries
 // a version field for migrations. Game passwords are NOT stored here (see
 // internal/secrets); only a HasPassword flag is.
@@ -181,40 +180,12 @@ type Squatter struct {
 	// Dismissed are the ids of ended sessions the player closed that the relay has not forgotten
 	// yet (it was unreachable, or refused this device): they stay closed here.
 	Dismissed []string `json:"dismissed,omitempty"`
-	// Kind is "wpmu" (a wpmu engine, what the WaypointMU Client pairs with), "squatterd" (the
-	// default for records with no kind) or "tf-squatterd". Only "wpmu" relays are attached to.
+	// Kind is "wpmu": a wpmu engine, what the WaypointMU Client pairs with.
 	Kind string `json:"kind,omitempty"`
-	// Automation (kind "tf-squatterd" only): "tf" (default: the far end runs the triggers, this client
-	// only displays) or "client" (this client runs them while it is connected).
-	Automation string `json:"automation,omitempty"`
-	// Flavor refines Kind: "gtf" marks a "tf-squatterd" record that is wpmu's relay. Empty for
-	// everything else. Nothing reads it.
-	Flavor string `json:"flavor,omitempty"`
 }
 
-// FlavorGTF is the Squatter.Flavor value "gtf".
-const FlavorGTF = "gtf"
-
-// Squatter kinds.
-const (
-	KindSquatterd   = "squatterd"
-	KindTFSquatterd = "tf-squatterd"
-	KindWPMU        = "wpmu"
-)
-
-// KindOrDefault is the record's kind, defaulting old records to squatterd.
-func (q Squatter) KindOrDefault() string {
-	if q.Kind == KindTFSquatterd || q.Kind == KindWPMU {
-		return q.Kind
-	}
-	return KindSquatterd
-}
-
-// IsGTF reports whether the record is kind "tf-squatterd" with flavor "gtf".
-func (q Squatter) IsGTF() bool { return q.IsTF() && q.Flavor == FlavorGTF }
-
-// IsTF reports whether the record is kind "tf-squatterd".
-func (q Squatter) IsTF() bool { return q.KindOrDefault() == KindTFSquatterd }
+// KindWPMU is the Squatter.Kind of a wpmu relay.
+const KindWPMU = "wpmu"
 
 // Settings mirrors docs/UI-CONTRACT.md Settings.
 type Settings struct {
@@ -281,10 +252,8 @@ type Settings struct {
 	// control of this session"). Empty by default and only ever what the player typed: never a
 	// host name. Sent to relays as hello.label (and as &label= by the web client).
 	ClientLabel string `json:"clientLabel"`
-	// ShowGagged shows lines marked gagged (kind "tf-squatterd" sessions) instead of hiding them.
-	ShowGagged bool `json:"showGagged"`
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,
-	// /set kecho) changes it for every session, and wins over the settings once set. With a squatter the echo comes back from it.
+	// /set kecho) changes it for every session, and wins over the settings once set. With a relay the echo comes back from it.
 	LocalEcho bool `json:"localEcho"`
 	// WrapSize is the column at which the output wraps long lines: 0 wraps at the window's
 	// width. It is TinyFugue's %wrapsize, set from here at start and when the settings are saved; /wrap N
@@ -303,8 +272,6 @@ type Settings struct {
 	SpeechKey      string `json:"speechKey"`
 	SpeechLanguage string `json:"speechLanguage"`
 	SpeechConsent  bool   `json:"speechConsent"`
-	// TFHideQueries is the tfHideQueries setting. Nothing reads it; it is on by default.
-	TFHideQueries bool `json:"tfHideQueries"`
 
 	SoundVolume    int                   `json:"soundVolume"` // 0..100 master
 	SoundMuted     bool                  `json:"soundMuted"`
@@ -477,7 +444,7 @@ func DefaultSettings() Settings {
 		DefaultEncoding: "auto", Truecolor: true, WrapSize: DefaultWrapSize,
 		// bold text in bright colours; game colours are the standard palette and are not blended (no minimum contrast)
 		BoldAsBright: true, OutputColours: OutputColourGame,
-		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, ReconnectOnReturn: true, TFHideQueries: true, LocalEcho: false,
+		EditorHeight: DefaultEditorH, SoftcodeJoin: true, StripBlankLines: true, HistoryMax: DefaultHistoryMax, WarnUnbalanced: true, AutoReconnectSquatters: true, ReconnectOnReturn: true, LocalEcho: false,
 		TellScreenReader: "auto",
 		SoundVolume:      70,
 		ScriptErrors:     "output", ScriptStackTraces: true,

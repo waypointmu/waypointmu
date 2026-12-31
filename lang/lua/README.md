@@ -13,8 +13,7 @@ The Lua 5.1 binding (gopher-lua). Design: `docs/design/07-lua-mudlet.md`; conver
   default `core.DefaultLimits`); the instruction budget (now 50 M) and heap ceiling stay.
 - **PCRE.** Trigger, alias and `wpmu.regex` patterns use go-pcre instead of Go's RE2:
   backreferences and lookaround work.
-- **Names.** The global is `wpmu`; `squat` is a **deprecated** alias of the same table so
-  older scripts keep working. It will be removed in a later release.
+- **Names.** The global is `wpmu`.
 - **Host** is split into `Output`, `World`, `Files` and `TF`, in lang/tf's style. `Files` is what
   the vfs package will implement; `TF` is satisfied by lang/tf without an import between them.
 

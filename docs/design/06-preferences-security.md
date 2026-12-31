@@ -65,7 +65,7 @@ Every field of the earlier `config.Settings` is placed below by its key, as a Wa
 | Input & editor | Keys | **new** key bindings table (TF `/bind` and Mudlet keys listed together, read from the engine) | no |
 | Connection | Defaults for new worlds | `defaultEncoding`: utf-8; **new** TLS verification default: strict; **new** reconnect after a drop: off | world editor |
 | Connection | Protocols | **new** MXP: auto; Pueblo: auto (10) | yes |
-| Connection | Squatters | `autoReconnectSquatters`: on; `relayCompression`: off (offer link compression, wire feature `zlink`); `showGagged`: off (lines a squatter's /gag hid) | no |
+| Connection | Squatters | `autoReconnectSquatters`: on; `relayCompression`: off (offer link compression, wire feature `zlink`) | no |
 | Game interfaces | CMCP | `cmcp` advertise CMCP: on; `cmcpPackConsent` interface packs: always; `cmcpRoomScreens`: off; `cmcpStartCollapsed`: off; `cmcpPortDefault` text view size: balanced; `cmcpTextLayout`: auto. (The `cmcp-0.2` extension is listed under Extensions and can be switched off per world) | `cmcp` version yes |
 | Game interfaces | Console look | `consoleThemeMode`: ship; `consoleTheme`: tng; `useShipTheme` **retired**, same meaning as consoleThemeMode=ship | no |
 | Game interfaces | Alerts | `cmcpAlertRecolour`, `cmcpAlertPulse`, `cmcpAlertAmbient`, `cmcpHitShake`: theme decides. Motion settings from Accessibility override them | no |
@@ -145,7 +145,7 @@ On Windows the startup files carry `.tf` so they open in an editor. In every cas
 
 **The world list is TinyFugue.** `~/.wpmu/worlds.tf` holds one `/test addworld(...)` line per world, exactly what `/saveworld` writes, so wpmu loads and saves it with its own interpreter and a person edits it as any TF world file. It carries what TinyFugue knows of a world (name, type, host, port, character, TLS). A world added in either client shows up in the other: the GUI reads the file again when it changes. TF format was chosen over JSON because wpmu, the TinyFugue-compatible client, then needs no second world store and `/saveworld` keeps working; the GUI's richer fields go to `client.json` keyed by the TF world name, so a `/saveworld` from wpmu loses none of them. The GUI never writes a password into `worlds.tf` (its passwords are in the keychain); a password wpmu put there is kept when the GUI rewrites the file, and used when the GUI connects that world. A world's TF name is its display name with blanks and characters TF macros cannot quote replaced by `_`.
 
-**Migration.** On its first start with no `client.json`, the WaypointMU Client reads its earlier folder (`<OS config dir>/WaypointMU`), or else `<OS config dir>/SquatClient`, once, never changing either: settings, window, squatters and worlds go into `client.json` and `worlds.tf`, and each world's history into `client-history/`.
+**Migration.** On its first start with no `client.json`, the WaypointMU Client reads its earlier folder (`<OS config dir>/WaypointMU`), once, never changing it: settings, window, squatters and worlds go into `client.json` and `worlds.tf`, and each world's history into `client-history/`.
 
 ## wpmu: the rc file is the preferences window
 

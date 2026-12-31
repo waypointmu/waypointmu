@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
-
 // Package wire implements SWP v1 (docs/PROTOCOL.md) over WebSocket + JSON:
 // the daemon-side Server and the app-side Client.
 //

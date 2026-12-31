@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Copied from github.com/itsnotyoutoday/squatClientDaemon pkg/telnet/inflate.go (same author and
-// license). The resumable inflater is what lets an MCCP2 stream be carried across /restart.
+// The resumable inflater is what lets an MCCP2 stream be carried across /restart.
 
 package telnet
 
