@@ -121,6 +121,10 @@ type ConnectTarget struct {
 	// Character and Password log a quick connect in (TinyFugue's login); a reconnect logs in again.
 	Character string `json:"character,omitempty"`
 	Password  string `json:"password,omitempty"`
+	// Mxp and Pueblo are a quick connect's protocol settings (auto, on, off; "" = the TF variable); a
+	// saved world has its own.
+	Mxp    string `json:"mxp,omitempty"`
+	Pueblo string `json:"pueblo,omitempty"`
 	// Via overrides the world's route for this connection: "direct" or a squatter id.
 	Via string `json:"via,omitempty"`
 	// Background connects without bringing the world to the front (TinyFugue's /connect -b).
@@ -142,7 +146,7 @@ func (s *Service) Connect(t ConnectTarget) (engine.SessionInfo, error) {
 		t.Host, t.Port, t.TLS, quickKind, quickURL = a.Host, a.Port, a.Kind == "tls", a.Kind, a.URL
 	}
 	spec := engine.WorldSpec{Host: t.Host, Port: t.Port, TLS: t.TLS, Name: t.Name, Character: t.Character, Password: t.Password,
-		Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding, Via: hosted(t.Via)}
+		Mxp: t.Mxp, Pueblo: t.Pueblo, Background: t.Background, Charset: s.cfg.Settings().DefaultEncoding, Via: hosted(t.Via)}
 	if t.WorldID == "" && !t.TLS { // added with no kind chosen: find it out
 		spec.Route = &engine.Route{Host: t.Host, Port: t.Port, Choice: quickKind}
 		if quickURL != "" {
