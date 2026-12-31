@@ -5,7 +5,9 @@ package wire
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
@@ -38,7 +40,10 @@ var ErrClosed = errors.New("wire: client closed")
 
 // ClientOptions configures Dial.
 type ClientOptions struct {
-	Key ed25519.PrivateKey // device key (required unless SSH is set)
+	Key ed25519.PrivateKey // device key (required unless SSH or Signer is set)
+	// Signer is used instead of Key when the private half cannot be read, as with a key a
+	// browser holds. Its public key must be an ed25519.PublicKey; it signs the message as given.
+	Signer crypto.Signer
 	// User, with Key, logs in as a named user with the device key (enrolled for the user, or enrolled
 	// now with PairCode). SSH logs in as a named user with an ssh key instead (no code needed).
 	User       string
@@ -228,10 +233,23 @@ type Client struct {
 	err     error
 }
 
+// signWith returns the base64 ed25519 signature of message.
+func signWith(signer crypto.Signer, message []byte) (string, error) {
+	sig, err := signer.Sign(rand.Reader, message, crypto.Hash(0))
+	if err != nil {
+		return "", fmt.Errorf("wire: signing with the device key: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(sig), nil
+}
+
 // Dial connects, authenticates and returns a ready Client.
 func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, error) {
-	if opts.SSH == nil && len(opts.Key) != ed25519.PrivateKeySize {
-		return nil, errors.New("wire: ClientOptions.Key (or SSH) is required")
+	signer, public, err := deviceSigner(opts.Key, opts.Signer)
+	if err != nil {
+		return nil, err
+	}
+	if opts.SSH == nil && signer == nil {
+		return nil, errors.New("wire: ClientOptions.Key, Signer or SSH is required")
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -300,7 +318,9 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		if derr != nil {
 			return nil, fmt.Errorf("wire: bad challenge: %w", derr)
 		}
-		sig = auth.SignUserChallenge(opts.Key, opts.User, nonce, []byte(c.ServerFingerprint()))
+		if sig, derr = signWith(signer, auth.UserChallengeMessage(opts.User, nonce, []byte(c.ServerFingerprint()))); derr != nil {
+			return nil, derr
+		}
 	} else if opts.SSH != nil {
 		nonce, derr := base64.StdEncoding.DecodeString(ch.Nonce)
 		if derr != nil {
@@ -312,9 +332,12 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 		}
 		sshHello = &Hello{User: opts.SSH.User, SSHKey: base64.StdEncoding.EncodeToString(kb), SSHSig: base64.StdEncoding.EncodeToString(sb)}
 	} else {
-		var serr error
-		if sig, serr = auth.SignNonce(opts.Key, ch.Nonce); serr != nil {
-			return nil, serr
+		nonce, derr := base64.StdEncoding.DecodeString(ch.Nonce)
+		if derr != nil || len(nonce) == 0 {
+			return nil, errors.New("wire: bad challenge")
+		}
+		if sig, derr = signWith(signer, nonce); derr != nil {
+			return nil, derr
 		}
 	}
 	name := opts.ClientName
@@ -331,7 +354,7 @@ func Dial(ctx context.Context, rawURL string, opts ClientOptions) (*Client, erro
 	case sshHello != nil:
 		hello.User, hello.SSHKey, hello.SSHSig = sshHello.User, sshHello.SSHKey, sshHello.SSHSig
 	default:
-		hello.PublicKey, hello.User = auth.PublicKeyB64(opts.Key), opts.User
+		hello.PublicKey, hello.User = base64.StdEncoding.EncodeToString(public), opts.User
 	}
 	if len(opts.Ext) > 0 {
 		hello.Ext = map[string]json.RawMessage{}

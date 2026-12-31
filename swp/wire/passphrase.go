@@ -14,7 +14,9 @@ package wire
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -314,7 +316,10 @@ func (s *Server) servePassphrase(ctx context.Context, ws *wsConn, ip, browserOri
 
 // PassphraseOptions says how to pair with a relay of the player's account.
 type PassphraseOptions struct {
-	Key        ed25519.PrivateKey // the device key being registered
+	Key ed25519.PrivateKey // the device key being registered
+	// Signer is used instead of Key when the private half cannot be read, as with a key a
+	// browser holds. Its public key must be an ed25519.PublicKey; it signs the message as given.
+	Signer     crypto.Signer
 	Passphrase string
 	DeviceName string
 	// Fingerprint is the certificate the account's listing names ("" none). The certificate seen
@@ -336,13 +341,33 @@ func (u unreached) Unwrap() []error { return []error{u.err, ErrUnreached} }
 // reachTimeout bounds connecting to one address.
 const reachTimeout = 10 * time.Second
 
+// deviceSigner gives what signs with a device key and its public half: signer when set, else key.
+// All three results are zero when neither was given.
+func deviceSigner(key ed25519.PrivateKey, signer crypto.Signer) (crypto.Signer, ed25519.PublicKey, error) {
+	if signer == nil {
+		if len(key) != ed25519.PrivateKeySize {
+			return nil, nil, nil
+		}
+		signer = key
+	}
+	public, isEd := signer.Public().(ed25519.PublicKey)
+	if !isEd || len(public) != ed25519.PublicKeySize {
+		return nil, nil, errors.New("wire: the device key is not ed25519")
+	}
+	return signer, public, nil
+}
+
 // PairPassphrase registers opts.Key with the relay at rawURL (wss://host:port/tfsp) using the
 // relay passphrase. The passphrase never leaves this function. Paired.Fingerprint is the
 // certificate to pin, or "" when the pairing is bound to the relay's name.
 func PairPassphrase(ctx context.Context, rawURL string, opts PassphraseOptions) (Paired, error) {
 	var out Paired
-	if len(opts.Key) != ed25519.PrivateKeySize {
-		return out, errors.New("wire: PassphraseOptions.Key is required")
+	signer, public, err := deviceSigner(opts.Key, opts.Signer)
+	if err != nil {
+		return out, err
+	}
+	if signer == nil {
+		return out, errors.New("wire: PassphraseOptions.Key or Signer is required")
 	}
 	if opts.Passphrase == "" {
 		return out, ErrPassphrase
@@ -390,12 +415,12 @@ func PairPassphrase(ctx context.Context, rawURL string, opts PassphraseOptions) 
 	if !byName && !listed {
 		return out, unreached{errors.New("wire: the relay's certificate is not the one in your account and is not valid for this address: nothing was sent")}
 	}
-	sig, err := auth.SignNonce(opts.Key, ch.Nonce)
+	sig, err := signer.Sign(rand.Reader, nonce, crypto.Hash(0))
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("wire: signing with the device key: %w", err)
 	}
-	start := pairStart{V: 1, T: TPairStart, PublicKey: auth.PublicKeyB64(opts.Key), DeviceName: opts.DeviceName,
-		Sig: sig, Host: byName, With: withPassphrase}
+	start := pairStart{V: 1, T: TPairStart, PublicKey: base64.StdEncoding.EncodeToString(public), DeviceName: opts.DeviceName,
+		Sig: base64.StdEncoding.EncodeToString(sig), Host: byName, With: withPassphrase}
 	bind, value := bindCert, fingerprint
 	if byName {
 		bind = bindHost

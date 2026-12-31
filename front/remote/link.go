@@ -4,6 +4,7 @@ package remote
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/x509"
 	"encoding/json"
@@ -64,7 +65,8 @@ type LinkConfig struct {
 	// host with InsecureLoopback.
 	URL              string
 	InsecureLoopback bool
-	Key              ed25519.PrivateKey // the device key (required), registered with wire.Pair
+	Key              ed25519.PrivateKey // the device key (required unless Signer is set), registered with wire.Pair
+	Signer           crypto.Signer      // used instead of Key when the private half cannot be read (a browser's key)
 	DeviceName       string
 	ClientName       string // default "WaypointMU"
 	// Label is the player's own name for this client (hello.label), shown to their other clients
@@ -261,7 +263,7 @@ func (l *Link) Connect(ctx context.Context) error {
 	l.mu.Unlock()
 	after()
 
-	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, VerifyRoots: true, RootCAs: cfg.RootCAs, DeviceName: cfg.DeviceName,
+	c, err := wire.Dial(ctx, withPath(cfg.URL), wire.ClientOptions{Key: cfg.Key, Signer: cfg.Signer, VerifyRoots: true, RootCAs: cfg.RootCAs, DeviceName: cfg.DeviceName,
 		ClientName: cfg.ClientName, Label: cfg.Label, PinnedFingerprint: cfg.Fingerprint, InsecureLoopback: cfg.InsecureLoopback,
 		Ext: Hello(cfg.Features...), Caps: proto.DefaultCaps(), Zlink: cfg.Zlink})
 	if err != nil {
