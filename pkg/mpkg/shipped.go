@@ -37,6 +37,10 @@ func (m *Manager) InstallShipped(archive []byte, done Done) {
 		return
 	}
 	id, ver := p.Manifest.ID, p.Manifest.Version
+	if m.o.Std.NoScreens && desktopOnly(p.Manifest.Kind, permissionNames(p.Manifest.Permissions)) {
+		done.call("", nil) // it came with the desktop client, which a terminal can find on the same machine
+		return
+	}
 	// a package that took over from an earlier id retires it, once the new one is in place
 	inner := done
 	done = func(msg string, err error) {
@@ -431,6 +435,9 @@ func (m *Manager) AdoptShared(done Done) {
 				// a library the engine boots with: listed from the index like any other, never run as a package
 				_ = m.stdSetOption(r.ID, pkg.LibOption, true)
 				continue
+			}
+			if m.needsDesktop(r) {
+				continue // the desktop client's: not granted, run or announced here
 			}
 			if m.officialRecord(r) {
 				m.grantShipped(r.ID, r.Permissions)

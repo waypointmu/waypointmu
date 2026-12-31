@@ -227,6 +227,10 @@ func (c *Commands) stdSetGlobal(from, id string, on bool, done Done) {
 		done(fmt.Sprintf("%% %s is no longer active client-wide (its excluded worlds are kept).", id), nil)
 		return
 	}
+	if c.m.needsDesktop(r) {
+		done("", errNeedsDesktop(id))
+		return
+	}
 	start := func() {
 		msg := fmt.Sprintf("%% %s is active client-wide.", id)
 		if err := c.m.stdActivateGlobal(id); err != nil {

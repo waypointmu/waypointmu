@@ -98,6 +98,9 @@ func (m *Manager) stdStart1(world, id string, t Target) error {
 	if r.Disabled {
 		return fmt.Errorf("%s is suspended everywhere; /package resume %s", id, id)
 	}
+	if m.needsDesktop(r) {
+		return errNeedsDesktop(id)
+	}
 	if world == "" && r.ClientWide {
 		if g, err := m.Std(); err == nil && !g.ForThisHost(r) {
 			return fmt.Errorf("%s is not for this client (it targets %s)", id, stdTargetNames(r))
@@ -659,7 +662,7 @@ func (m *Manager) StartClientWide() {
 			return
 		}
 		// the folder may be shared with the other client: what was installed only for that one is not run here
-		if g, err := m.Std(); err == nil && !g.ForThisHost(r) {
+		if g, err := m.Std(); err == nil && !g.ForThisHost(r) || m.needsDesktop(r) {
 			continue
 		}
 		if !m.stdIsLoaded("", r.ID) {

@@ -188,6 +188,10 @@ func (m *Manager) stdAsk(q Request, plan stdPlan, from string, done Done) {
 		return
 	}
 	changes := plan.p.Plan.Changes
+	if err := m.refuseDesktop(changes); err != nil {
+		done.call("", err)
+		return
+	}
 	if !plan.p.Plan.Installable() {
 		for _, c := range changes {
 			if c.Action == gmcpkg.ActionRefused {

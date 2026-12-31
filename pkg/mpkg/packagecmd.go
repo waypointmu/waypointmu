@@ -1405,6 +1405,9 @@ func (c *Commands) listGlobal(from string) {
 		if len(a.Excluded) > 0 {
 			st += " (not " + strings.Join(a.Excluded, ", ") + ")"
 		}
+		if r, ok := c.m.stdGet("", a.ID); ok && c.m.needsDesktop(r) {
+			st = "for the desktop client; not run here"
+		}
 		rows = append(rows, []string{names[a.ID], st})
 	}
 	for _, x := range exts {
@@ -1443,6 +1446,9 @@ func (c *Commands) listLibrary(from string) {
 				g += " (not " + strings.Join(it.Global.Excluded, ", ") + ")"
 			}
 			parts = append(parts, g)
+		}
+		if r, ok := c.m.stdGet("", it.ID); ok && c.m.needsDesktop(r) {
+			parts = []string{"for the desktop client; not run here"}
 		}
 		var tags []string
 		if it.Trust == TrustGame {

@@ -64,6 +64,9 @@ type StdOptions struct {
 	Version string
 	// Shipped are the ids of the packages that come inside the client (InstallShipped).
 	Shipped []string
+	// NoScreens says this client cannot show a package's own windows (a terminal): a client-wide
+	// extension that needs them is not installed or run here (noscreens.go).
+	NoScreens bool
 }
 
 func (m *Manager) stdDir() string { return pkg.StdDir(m.o.DataDir) }
