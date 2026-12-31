@@ -16,6 +16,6 @@
 // receives to a local head.Head as hub messages with the same payloads the engine posts in
 // process (line.Line, ui.Snapshot, ui.Update, gui.Layout, gui.Event), so a front end draws a
 // remote session with the code it uses for a local one. Its input methods (Link.Input takes a
-// head.Input) send the head's input back. It keeps squatClient's link states (attached, detached,
-// unreachable) and its /suspend and resume.
+// head.Input) send the head's input back. A link is attached, detached or
+// unreachable, and supports /suspend and resume.
 package remote

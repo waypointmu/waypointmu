@@ -8,7 +8,7 @@
 // codes (pairing.json) and per-IP failure rate limiting.
 //
 // devices.json and pairing.json are re-read from disk on every Authenticate
-// call, so `squatterd pair` and `squatterd revoke` (separate processes) need no
+// call, so pairing and revoking from a separate process need no
 // IPC. Writes are atomic (temp file + rename) with mode 0600.
 //
 // The client-side helpers (key generation, loading, signing) live in key.go

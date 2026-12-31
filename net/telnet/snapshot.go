@@ -10,8 +10,7 @@ import "errors"
 // including a half-parsed sequence and the MCCP2 decompressor in the middle of
 // a stream, as plain data that survives JSON. Restoring it into a Machine that
 // has the same handlers and feeding the bytes that follow produces exactly what
-// the original Machine would have. The shape follows squatClientDaemon's
-// pkg/telnet/snapshot.go.
+// the original Machine would have.
 
 // MachineStateVersion is the version of MachineState written by this build.
 // Fields may be added without changing it (they must be optional); anything

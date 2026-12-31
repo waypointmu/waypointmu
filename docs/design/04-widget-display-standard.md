@@ -29,7 +29,7 @@ The tree is the contract. Each head renders the same model, and a session can mo
 
 ## 1. Build on CMCP's node model, add a generic core catalogue
 
-Today the same idea exists four times: CMCP 0.2 packs (`cmcp/spec/06-layout-packs.md`), squatClient's TSX layouts (`frontend/src/layout/components`: App, Row, Dock, Gauge, Table, ...), the Lua `squat.ui` spec (`squatClientDaemon/docs/LUA-API.md` §7b: column, row, grid, tabs, table, gauge, input, ...) and gtf's `.layout` files (`/panel -dock left -w 26 ... {bar ...}`). Mudlet packages add a fifth: Geyser.
+Today the same idea exists four times: CMCP 0.2 packs (`cmcp/spec/06-layout-packs.md`), the desktop client's TSX layouts (`frontend/src/layout/components`: App, Row, Dock, Gauge, Table, ...), the Lua `squat.ui` spec ( column, row, grid, tabs, table, gauge, input, ...) and gtf's `.layout` files (`/panel -dock left -w 26 ... {bar ...}`). Mudlet packages add a fifth: Geyser.
 
 **Decision.** The widget tree uses CMCP's node shape unchanged, because it is already the only one that is data, renders in both a GPU and a cell client, has bindings, a total expression language, server-checked actions and keyboard rules. It is extended with:
 
@@ -46,7 +46,7 @@ Today the same idea exists four times: CMCP 0.2 packs (`cmcp/spec/06-layout-pack
 | Lua `wpmu.ui` (today's `squat.ui`) | its spec is already a node tree; names map to the core catalogue |
 | Geyser (Mudlet compat) | Container/HBox/VBox -> `box/row/col`; Label -> `label`; MiniConsole -> `console`; Gauge -> `gauge`; CommandLine -> `cmdline`; UserWindow -> `window` surface; AdjustableContainer -> `float` surface; Mapper -> `map` |
 | gtf `.layout` | `/panel` -> a docked `box`; its template body -> one `rich` node (spans with inline `bar`, `spark`, `radar`) |
-| squatClient TSX | components map to nodes; a TSX file using arbitrary React is kept as `only: gui` (never removed) and the layout editor warns that it will not show in wpmu, which shows the default layout instead |
+| TSX layouts | components map to nodes; a TSX file using arbitrary React is kept as `only: gui` (never removed) and the layout editor warns that it will not show in wpmu, which shows the default layout instead |
 
 Why not React/TSX as the base: it is GUI code, not data, cannot render in cells, and cannot be forwarded to a terminal head. Why not Geyser: absolute pixel boxes with Qt stylesheets, no bindings, no keyboard model.
 
@@ -314,15 +314,15 @@ Live regions must exist before their content changes; the GUI creates them at sc
 7. **CMCP through JavaScript.** wpmu links `waypointmu/lang/js` by default; a `wpmu_nojs` build tag builds without it and that build speaks no CMCP. gtf's native CMCP 0.2 client stays until the built-in `cmcp-0.2` JS extension passes the same CMCP tests in wpmu (C19).
 8. **Screen reader mode** (`screenreader`) and **motion** settings, and report capabilities to the engine (and over SWP for heads).
 
-### The WaypointMU Client (built from squatClient's code)
+### The WaypointMU Client (its React front end)
 
 1. **One React renderer for the tree.** Today three draw similar things: `src/layout/components` (TSX components), `src/layout/components/luaui.tsx` (the `squat.ui` spec) and `src/cmcp` (CMCP widgets and skins). Merge them into one node renderer; skins and themes stay.
 2. **TSX layouts** compile to nodes where they use only catalogue components; files with custom React stay allowed as `only: gui`, with a warning in the layout editor that they will not show in wpmu. A layout that fails to compile is never deleted; its error is shown.
 3. **ARIA** roles and live regions as section 8; reduced motion from `prefers-reduced-motion`; contrast check in shipped themes.
 4. **Capabilities**: report `frontend = gui`, 24-bit, images, fonts and pixel and cell sizes from the console font.
 5. **gfx scenes** (`src/gfx`) become the GUI implementation of `canvas`; the idle frame-loop fix stays.
-6. **CMCP 0.2** screens arrive as ordinary widget-tree nodes from the built-in `cmcp-0.2` extension; squatClient's own 0.2 controller (Go and TypeScript) is not carried over. The `src/cmcp` widget drawing and skins are reused inside the one node renderer.
-7. **Workspace surface**: window, tab or dock; the `editor` widget is CodeMirror (squatClient's `CodeEditor` component) driven by the package's grammar.
+6. **CMCP 0.2** screens arrive as ordinary widget-tree nodes from the built-in `cmcp-0.2` extension; The `src/cmcp` widget drawing and skins are reused inside the one node renderer.
+7. **Workspace surface**: window, tab or dock; the `editor` widget is CodeMirror (the `CodeEditor` component) driven by the package's grammar.
 
 Neither client needs to change what CMCP 0.2 packs look like today; they gain the generic catalogue alongside.
 
@@ -443,4 +443,4 @@ display = {
 
 Every open question on this page is decided in 01-decisions.md and the text above follows it: TSX layouts kept as `only: gui` with an editor warning (Q-WID1); sextants and octants automatic for kitty, WezTerm and foot (Q-WID2); screen reader setting plus OS hints in the GUI (Q-WID3); starship widgets stay native as `cmcp.*` (C20); measured cell size when reported (Q-WID5); layout pack format stays 1, 0.3 has no layout packs (C21); hint key Alt-; including MXP and Pueblo links (Q-WID7); no shelling out to tmux (Q-WID8); OSC 8 only when confirmed (Q-WID9); "squatter" keeps its name everywhere, including SWP (N1); re-probe on focus-in and resize, at most every 2 s (Q-WID11); surfaces announced by wpmu in two stages (C25); `wpmu_nojs` builds speak no CMCP (C19). The workspace surface, tool widgets and syntax tokens were added from 11.
 
-Sources: cmcp/spec 06, 07, 19, CMCP-0.2.md parts 9 and 11; gtf internal/cmcpui, internal/layout, internal/ui; squatClient frontend src/layout, src/cmcp, src/gfx, docs/LAYOUTS.md; squatClientDaemon docs/LUA-API.md §7b; Mudlet Geyser constraint behaviour (read only to learn behaviour, nothing copied). Web: ratatui Constraint, Textual scalar units, termstandard colours (COLORTERM), notcurses capabilities, kitty graphics protocol, sixel DA1 probe, perceptual xterm-256 quantisation, Unicode Symbols for Legacy Computing, OSC 8 adoption, MDN live regions, W3C ARIA25, "The text mode lie" (TUI accessibility).
+Sources: cmcp/spec 06, 07, 19, CMCP-0.2.md parts 9 and 11; gtf internal/cmcpui, internal/layout, internal/ui; the client's frontend src/layout, src/cmcp, src/gfx, docs/LAYOUTS.md; Mudlet Geyser constraint behaviour (read only to learn behaviour, nothing copied). Web: ratatui Constraint, Textual scalar units, termstandard colours (COLORTERM), notcurses capabilities, kitty graphics protocol, sixel DA1 probe, perceptual xterm-256 quantisation, Unicode Symbols for Legacy Computing, OSC 8 adoption, MDN live regions, W3C ARIA25, "The text mode lie" (TUI accessibility).

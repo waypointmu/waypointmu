@@ -39,12 +39,4 @@ engine loop (core.Loop).
 - gtfparser v0.0.14 items: client hook events, the /localecho handshake (`ConfirmLocalEcho`),
   `FileHost` over vfs.
 
-## Pending ports from squatClientDaemon (features wpmu lacks; not ported yet)
-
-- The multi-session event bus GUI heads need (sCD `pkg/engine`, `pkg/tfengine`).
-- `/log` into the logs directory (sCD `pkg/tfengine/extension.go`).
-- The `/version` wording for the desktop client (sCD `pkg/tfengine/extension.go`).
-
-squatClient still runs on squatClientDaemon's `tfengine` until it retires.
-
 Guide (TinyFugue compatibility, engine notes, writing scripts): `docs/guide/index.md`.

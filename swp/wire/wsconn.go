@@ -7,7 +7,7 @@ package wire
 // messages, fragmentation, ping/pong, close, no extensions. It replaces coder/websocket on the server
 // because a connection that must be carried across a restart of gtf has to give up every byte it has
 // read ahead and every half-received message, and a library's private buffers cannot be exported. The
-// clients (Dial, and SquatClient) still use the library: both speak the same protocol.
+// clients (Dial) still use the library: both speak the same protocol.
 
 import (
 	"context"

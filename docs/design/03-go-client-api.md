@@ -479,7 +479,7 @@ soon as its value is computed) and reads a decimal literal beyond the largest do
 
 ### Capture: quiet reads
 
-Capture sends commands to the game and diverts their answer from display, triggers and history. It generalises squatClientDaemon's `engine/capture.go`: the commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).
+Capture sends commands to the game and diverts their answer from display, triggers and history. The commands are bracketed by `think SQUATCAP-<token>-BEGIN` / `-END` marker lines, captures queue FIFO per session, and a timeout ends one that never sees its END. The engine stays game-neutral: what the commands are (examine, `&ATTR`, `@set`) is up to the caller (for example the object editor extension, see 11).
 
 ```go
 package session
@@ -1810,7 +1810,7 @@ func (w *Workspace) Close() error
 ## net
 
 ```go
-package net // from gtf internal/net, plus sCD's MNES and UTF-8 sniff
+package net // from gtf internal/net, plus MNES and UTF-8 sniff
 
 type Config struct {
 	Host string; Port int
@@ -1883,55 +1883,6 @@ swp imports head and display for these interfaces; it never imports the root or 
 - any loop-owned package declares a `sync.Mutex` or `sync.RWMutex` field.
 
 It replaces gtf's `internal/archtest` for the code that moves, in the same style.
-
-## Where today's code goes
-
-| Today | Goes to | Note |
-|---|---|---|
-| sCD pkg/engine engine.go, session.go, input.go, pipeline.go, console.go | waypointmu, session, line | locks removed (02) |
-| sCD pkg/engine bus.go | head | subscriber queues become head writer queues |
-| sCD pkg/engine capture.go | session (`Session.Capture`, public) | generalised; marker template per game type |
-| sCD pkg/engine mushobj*.go | the object-editor extension (TypeScript) | MUSH-specific; Go code stays the reference until the port passes the same live-game tests (11) |
-| sCD pkg/engine gametype.go, fetch.go | session, fetch | - |
-| sCD pkg/engine cmcp*.go | not ported | replaced by the built-in cmcp-0.2 extension (ext/cmcp-0.2, TypeScript in QuickJS); no CMCP client logic is written or merged in Go |
-| sCD pkg/engine squatter*.go, remote.go | swp, head | tfsquatter.go deleted |
-| sCD pkg/engine host_tf.go, pkg/tfengine/\* | retired; listed features ported | tfengine.Host deleted; only what gtf lacks is ported to lang/tf: the multi-session event bus for GUI heads, /log in the logs directory, /version wording |
-| sCD pkg/engine host_lua.go, layoutlua.go, pkg/lua/\* | lang/lua | mutex and ExecInCallback removed; budgets kept; triggers move to go-pcre |
-| sCD pkg/telnet, conn, msdp, ansi, tlsmigrate | net | gtf internal/net is the base |
-| sCD pkg/wire, proto, auth, scrollback, tlsutil | swp | gtf copies are newer: merge into them |
-| sCD cmd/squatterd, cmd/tf-squatterd, internal/tfbridge | deleted | wpmu --headless replaces them |
-| gtf internal/client (client.go, session.go, hosts.go, glue.go, keys.go, attrs.go, restart\*) | lang/tf and front/tui (with waypointmu, session) | the reference for the TF host adapter (R1); gtfparser's input editor stays the input line; /restart state carry kept |
-| gtf internal/client cmcp\*.go | kept until the built-in cmcp-0.2 JS extension reaches parity, then deleted | wpmu links lang/js by default; a wpmu_nojs build speaks no CMCP |
-| gtf internal/net | net | as is, plus MNES and sniff |
-| gtf internal/squatter | swp, head | already the more complete copy |
-| gtf internal/ui, cmcpui, layout | front/tui | cell renderer of the widget tree |
-| squatClient internal/app service.go, api.go, props.go, files.go | front/gui | Wails bindings call the engine via Do/Post |
-| squatClient internal/app edit.go, edit2.go | the object-editor extension | the editor UI is rebuilt on the workspace API (11) |
-| squatClient internal/app sound\*.go | media, front/gui | decisions in engine, playback in web view |
-| squatClient internal/app layouts.go, dirsig.go | front/gui, ui | TSX layouts compile to the widget tree |
-| squatClient internal/app history.go | session | loop-owned input history |
-| squatClient internal/app tf\*.go | lang/tf (tfmirror deleted) | - |
-| squatClient internal/config | front/gui (settings), world (worlds.json) | worlds.json read by world.Book |
-
-### Engine features the WaypointMU Client needs from squatClient (parity list for retiring squatClientDaemon and squatClient)
-
-| Feature | Today | New home |
-|---|---|---|
-| Object capture (SQUATCAP markers, multi-line capture) | sCD engine/capture.go | `Session.Capture` + engine stage 2 |
-| MUSH object editor: attributes, flags, powers, locks, props | sCD engine/mushobj\*.go, app/props.go, edit\*.go, frontend editor | the object-editor extension on the workspace API |
-| Game type detection and probes | sCD engine/gametype.go, app/gametype.go | session |
-| Graphics scenes (/gfx, canvas, sprites) | squatClient internal/gfx, app/gfxbridge.go | ui (widget tree) + front/gui |
-| CMCP 0.2 screens, packs, themes, pulse, shake, panes | sCD engine/cmcp\*.go, app/cmcp\*.go | the built-in cmcp-0.2 extension on wpmu.gmcp, wpmu.ui, wpmu.ui.bind, wpmu.fetch, wpmu.media |
-| Input history and search | app/history.go | session |
-| Local echo settings and %kecho | sCD engine.go, config | session + TF kecho |
-| Login templates and secrets | sCD engine, app, keychain | world + SecretStore |
-| Console (no-world output) | sCD engine/console.go | session |
-| Status bar fields (TF status_\*) | sCD tfengine/status.go | lang/tf + head state |
-| Sound and mute (global and per world) | app/sound\*.go | media |
-| Layouts (TSX with \<lua\> block) | app/layouts.go, engine/layoutlua.go | ui + lang/lua |
-| Squatter connections and auto-reconnect | sCD engine/squatter\*.go, app/squatters.go | swp |
-| Diagnostics log | app/diaglog.go, internal/dlog | front/gui (stays app-side); zstd segments, .tar.zst export |
-| Suspend and fetch helpers | sCD engine/suspend.go, fetch.go | session |
 
 ## Decisions applied
 

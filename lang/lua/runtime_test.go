@@ -550,7 +550,7 @@ func TestTimersAndLinesInterleaveOnTheLoop(t *testing.T) {
 	}
 }
 
-// squat.* is a deprecated alias of wpmu.*: the same table, so old squatClient scripts keep working.
+// squat.* is a deprecated alias of wpmu.*: the same table, so older scripts keep working.
 func TestSquatAliasIsTheSameTable(t *testing.T) {
 	r, h := newRT(t, Options{})
 	mustLoad(t, r, `assert(squat == wpmu); squat.send("old", "w")`)

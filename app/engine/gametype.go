@@ -16,7 +16,7 @@ import (
 // MSSP and GMCP; the world's override is WorldSpec.GameType (worlds' gameType); the window sees the
 // result in SessionInfo (gameType, gameFamily...), and the Object Editor module follows the family.
 
-// gameTypeProbeDelay is how long after a connect line the version probe waits (squatClient's 3 s);
+// gameTypeProbeDelay is how long after a connect line the version probe waits (3 s);
 // gameTypeProbeWait how long its answer is waited for.
 var (
 	gameTypeProbeDelay = 3 * time.Second

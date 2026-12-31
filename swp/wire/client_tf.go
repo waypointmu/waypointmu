@@ -16,7 +16,7 @@ import (
 )
 
 // KindMismatchError is returned by Dial when the server is not the kind the
-// caller expected (a tf-squatterd record pointing at a squatterd, or the
+// caller expected (a "tf-squatterd" record pointing at a "squatterd" server, or the
 // reverse). The public key has NOT been sent.
 type KindMismatchError struct{ Want, Got string }
 
@@ -27,11 +27,11 @@ func (e *KindMismatchError) Error() string {
 // Kind is "squatterd" or "tf-squatterd".
 func (c *Client) Kind() string { return c.kind }
 
-// Instance identifies one run of TinyFugue (tf-squatterd); a changed value means
+// Instance identifies one run of the server (kind "tf-squatterd"); a changed value means
 // every session of the previous run is gone.
 func (c *Client) Instance() string { return c.instance }
 
-// Role is this device's role: "viewer", "operator", "admin" or "owner" (squatterd).
+// Role is this device's role: "viewer", "operator", "admin" or "owner" (kind "squatterd").
 func (c *Client) Role() string { return c.role }
 
 // HolderID is the holder's announced stable id ("" when it announced none, or does not speak

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The old folders (the client's own, then squatClient's) are read once into ~/.wpmu and never
+// The old folders (the client's own, then SquatClient/) are read once into ~/.wpmu and never
 // changed.
 func TestMigrateOnce(t *testing.T) {
 	legacy, old, dir := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), ".wpmu")

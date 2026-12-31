@@ -9,7 +9,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
-// "While you were away" (squatClient's summary after /resume): when a link stops being attached
+// "While you were away" (the summary after /resume): when a link stops being attached
 // (Suspend, or the connection was lost) the newest line held of every session is noted; when it is
 // attached again the engine replays what was missed, and once the replay is quiet the window is
 // sent an "away" event listing the sessions that had game text or ended meanwhile.

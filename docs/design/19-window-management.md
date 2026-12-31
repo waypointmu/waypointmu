@@ -812,7 +812,7 @@ motion (04 rule 6) makes docking and float moves instant.
 | wpmu focus (wpmu `45a57fd`; 13 was revised since, so some of this is in progress) | `focus.go`: ring `world` + `devtools`; `/winnav` with next/prev/arrows/goto/close/world/focus/hints/zoom/list/keys; badges; focus mode | everything in 7.1 not listed; `hints` → `numbers` |
 | cairn-kbbind.tf | `^O`, `^Xo`, `^XO`, `^X0`, `^X^X`, `^X?`, `^Xf`, `^Xz`, `^X`-arrows, `^X1..9`, `^Xe` | `^Xn`, `^Xp`, `^Xx`, `^X/`, `^Xw`, `^Xm`, `^X+`, `^X-`, `^Xt`, `^XT`, `^Xa`; `^X?` → `numbers` |
 | Hints | none (13's status-line focus label only) | the whole service of 8.5 |
-| GUI | DevTools dock + pop-out, `winnav.ts` (ring `world`/`devtools`), View menu items, `ModelWindows.tsx` (wm windows beside the output, plain), `MudletLayer.tsx`, squatClient's TSX layouts (`layout/`) | a real dock layout (slots, tabs, drag to dock, resize), focus for all panels, window mode, hint bar, attention, generalised pop-out, layout store |
+| GUI | DevTools dock + pop-out, `winnav.ts` (ring `world`/`devtools`), View menu items, `ModelWindows.tsx` (wm windows beside the output, plain), `MudletLayer.tsx`, TSX layouts (`layout/`) | a real dock layout (slots, tabs, drag to dock, resize), focus for all panels, window mode, hint bar, attention, generalised pop-out, layout store |
 | Persistence | GUI `client.json` (window, panes, per-world layout id), Mudlet `window-layout.json` | per-world profiles in `panel-layouts/`, export/import (wpmu's `state.json` ledger holds DevTools' placement today) |
 | Docs | 13 "Panel focus", 17 "Opening focuses it" | superseded where they differ (this doc) |
 | Remote | per-head `Arrange` | ext.head `wm` feature |

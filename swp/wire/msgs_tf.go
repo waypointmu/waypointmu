@@ -11,7 +11,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
-// tf-squatterd (TFSP) extension messages; see docs/TF-SQUATTER.md section 6.
+// TFSP extension messages (kind "tf-squatterd").
 const (
 	TControlGet   = "control.get"
 	TControlSet   = "control.set"
@@ -19,7 +19,7 @@ const (
 	TWorldList    = "world.list"
 )
 
-// Features advertised by tf-squatterd.
+// Features advertised by kind "tf-squatterd".
 const (
 	FeatureTF      = "tf"
 	FeatureControl = "control"
@@ -76,7 +76,7 @@ type WorldListMsg struct {
 	Worlds []proto.TFWorld `json:"worlds"`
 }
 
-// More tf-squatterd messages: editing worlds, GMCP, remote commands, takeover requests.
+// More kind "tf-squatterd" messages: editing worlds, GMCP, remote commands, takeover requests.
 const (
 	TWorldPut       = "world.put"
 	TWorldDelete    = "world.delete"
@@ -93,7 +93,7 @@ const (
 	TScriptDelete = "tf.script.delete"
 )
 
-// Features advertised by tf-squatterd when TinyFugue supports them.
+// Features advertised by kind "tf-squatterd" when the server supports them.
 const (
 	FeatureWorldEdit = "worldedit"
 	FeatureGmcp      = "gmcp"
@@ -213,7 +213,7 @@ type StateMsg struct {
 	Msdp    map[string]any             `json:"msdp"` // variable -> latest value
 }
 
-// MSDP (tf-squatterd, when TinyFugue is built with --enable-msdp).
+// MSDP (kind "tf-squatterd").
 const (
 	TMsdpSend   = "msdp.send"
 	FeatureMsdp = "msdp"

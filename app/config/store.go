@@ -110,7 +110,7 @@ func OldDir() (string, error) {
 	return filepath.Join(d, "WaypointMU"), nil
 }
 
-// LegacyDir is squatClient's folder, <os user config dir>/SquatClient. Migrate reads it once.
+// LegacyDir is <os user config dir>/SquatClient. Migrate reads it once.
 func LegacyDir() (string, error) {
 	d, err := os.UserConfigDir()
 	if err != nil {

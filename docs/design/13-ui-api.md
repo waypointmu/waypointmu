@@ -14,9 +14,9 @@ The model in one picture. Games build objects; the engine keeps one tree per wor
 
 Source| What worked| What was awkward, and the fix here  
 ---|---|---  
-squatClient LCARS skin (`cmcp/skins/tng.ts`)| A palette of roles (p, s, t, q, x, r, k, bg) with a **red-alert state** ; elbows, strips and pill buttons; the nav column switching screens; the LOG pill giving the game text 80% of the height; a radar dish and viewscreen; Antonio font| Coordinates were absolute on a 1600×900 canvas, so it never reflowed and had no terminal form. Here: an LCARS `Frame` laid out by the solver in cells or pixels, roles kept as theme tokens  
+LCARS skin (`cmcp/skins/tng.ts`)| A palette of roles (p, s, t, q, x, r, k, bg) with a **red-alert state** ; elbows, strips and pill buttons; the nav column switching screens; the LOG pill giving the game text 80% of the height; a radar dish and viewscreen; Antonio font| Coordinates were absolute on a 1600×900 canvas, so it never reflowed and had no terminal form. Here: an LCARS `Frame` laid out by the solver in cells or pixels, roles kept as theme tokens  
 gtf layouts (`gtflib/wpmu/layouts/*.layout`)| Docked panels with min widths that hide on narrow terminals; templates like `{bar "gmcp:Char.Vitals.hp" ...}` bound straight to GMCP| A template string per panel, re-rendered whole. Here: real widgets with bound properties, same GMCP paths  
-squatClient TSX layouts (`layout/builtin.tsx`)| Composable `Row`/`Column`/`Dock`/`Panel`/`Gauge`; layouts readable by players| React only, compiled at build time, GUI only. Here: the same composition as objects in QuickJS, rendered everywhere  
+TSX layouts (`layout/builtin.tsx`)| Composable `Row`/`Column`/`Dock`/`Panel`/`Gauge`; layouts readable by players| React only, compiled at build time, GUI only. Here: the same composition as objects in QuickJS, rendered everywhere  
 CMCP 0.2 packs| Screens per context; bindings to data paths; clicks as verbs the server listed; themes chosen locally; sounds by event| JSON only, no logic. Here: cmcp-0.2 builds these same objects from packs, and 0.3 packages write them directly  
 gfx scenes (`src/gfx`)| Sprites and layers drawn in WebGL, frame loop only while animating| A separate world from the widgets. Here: `Scene` is a widget like any other  
   

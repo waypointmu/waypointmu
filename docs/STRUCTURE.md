@@ -2,8 +2,6 @@
 
 Status: **frozen** by [ADR-0001](adr/0001-waypointmu-architecture.md), 2026-12-02; amended by [ADR-0002](adr/0002-cmcp-core-in-the-engine.md) (the `cmcp` package, rule 8) and [ADR-0003](adr/0003-help-corpus-module.md) (the help module), [ADR-0004](adr/0004-help-content-is-a-package.md) (its content is a library package), [ADR-0005](adr/0005-cmcp-removed.md) (the `cmcp` package and rule 8 removed). Changing anything on this page (adding, removing, merging or moving a package, or changing an import rule) needs a new ADR that supersedes the relevant part of ADR-0001. Adding files inside an existing package does not.
 
-This page replaces the frozen `docs/STRUCTURE.md` of squatClientDaemon, whose copy also lives in squatClient. Both repositories are being retired.
-
 Documentation: the guide to the compatibility claims, the client ABI, the engines and writing packages is [docs/guide/index.md](guide/index.md); the design documents are indexed in [docs/design/README.md](design/README.md).
 
 ## Repositories
@@ -15,8 +13,6 @@ Documentation: the guide to the compatibility claims, the client ABI, the engine
 | `wpmu` (formerly gtf) | The TinyFugue-compatible terminal client and `wpmu --headless` | waypointmu (`front/tui`) |
 | `waypointmu-packages` | The package registry: one signed `manifest.json` that points at owner-hosted packages | nothing |
 | `gtfparser` | The TinyFugue interpreter (its own `scripts/difftest.py` tests it against real tf); the overhaul's compatibility gate is wpmu's `make compat` against gtf@`dc4b40a` | nothing |
-
-Retiring: `squatClientDaemon` and `squatClient` (bug fixes only until the WaypointMU Client and wpmu reach parity; see `docs/design/12-squatclient-reuse.md`).
 
 ## Packages in this module
 

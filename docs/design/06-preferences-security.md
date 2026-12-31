@@ -4,7 +4,7 @@ Status: approved 2026-12-02
 
 ## One place for every setting, one route for every package
 
-The WaypointMU Client, which replaces squatClient, has a Preferences window with 13 tabs, a search box and a scope switch that shows per-world overrides. wpmu (today's gtf) keeps TinyFugue's model: everything is set in `~/.tfrc` or `~/.wpmurc` with `/set`, and the same names apply. Code a game sends runs only in that world's sandbox. What may reach past it is decided by the rows below.
+The WaypointMU Client has a Preferences window with 13 tabs, a search box and a scope switch that shows per-world overrides. wpmu (today's gtf) keeps TinyFugue's model: everything is set in `~/.tfrc` or `~/.wpmurc` with `/set`, and the same names apply. Code a game sends runs only in that world's sandbox. What may reach past it is decided by the rows below.
 
 | Content | Sent by | Runs code | Default |
 |---|---|---|---|
@@ -17,7 +17,7 @@ The WaypointMU Client, which replaces squatClient, has a Preferences window with
 
 ## A Preferences window organised like a browser's settings
 
-squatClient's dialog today has six tabs (Appearance, Display & input, History & scripts, Squatters, Game consoles, Sound) and mixes concerns: the screen reader switch sits beside the scrollback size, and the pack-consent choice is under Game consoles. Mudlet splits by area (General, Input line, Main display, Editor, Connection, Accessibility, Special options...). The new window takes Mudlet's split by area and a browser's search and site settings.
+Mudlet splits by area (General, Input line, Main display, Editor, Connection, Accessibility, Special options...). The new window takes Mudlet's split by area and a browser's search and site settings.
 
 Rules:
 - **Sidebar of 13 tabs in four groups**: Basics (General, Appearance, Display, Input & editor), Play (Connection, Game interfaces, Sound & media), Code (Scripting, Packages, Extensions), Safety (Security, Accessibility, Advanced). Each tab holds titled sections of rows; one row is one setting with its label, a one-line explanation and its control.
@@ -48,7 +48,7 @@ Preferences   [Search settings]                     [All worlds | This world: Ne
 
 ## Every setting has exactly one place
 
-Every field of squatClient's `config.Settings` today (`internal/config/types.go`) is placed below by its key, as a WaypointMU Client preference. **new** marks settings the overhaul adds; **retired** marks ones that go. Defaults are today's unless stated.
+Every field of the earlier `config.Settings` is placed below by its key, as a WaypointMU Client preference. **new** marks settings the overhaul adds; **retired** marks ones that go. Defaults are today's unless stated.
 
 | Tab | Section | Settings (key: default) | Per world |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Input & editor | Keys | **new** key bindings table (TF `/bind` and Mudlet keys listed together, read from the engine) | no |
 | Connection | Defaults for new worlds | `defaultEncoding`: utf-8; **new** TLS verification default: strict; **new** reconnect after a drop: off | world editor |
 | Connection | Protocols | **new** MXP: auto; Pueblo: auto (10) | yes |
-| Connection | Squatters | `autoReconnectSquatters`: on; `relayCompression`: off (offer link compression, wire feature `zlink`); `showGagged`: off (lines a squatter's /gag hid); `tfHideQueries` **retired** with tf-squatterd (wpmu ships squatcap.tf, as gtf does today) | no |
+| Connection | Squatters | `autoReconnectSquatters`: on; `relayCompression`: off (offer link compression, wire feature `zlink`); `showGagged`: off (lines a squatter's /gag hid) | no |
 | Game interfaces | CMCP | `cmcp` advertise CMCP: on; `cmcpPackConsent` interface packs: always; `cmcpRoomScreens`: off; `cmcpStartCollapsed`: off; `cmcpPortDefault` text view size: balanced; `cmcpTextLayout`: auto. (The `cmcp-0.2` extension is listed under Extensions and can be switched off per world) | `cmcp` version yes |
 | Game interfaces | Console look | `consoleThemeMode`: ship; `consoleTheme`: tng; `useShipTheme` **retired**, same meaning as consoleThemeMode=ship | no |
 | Game interfaces | Alerts | `cmcpAlertRecolour`, `cmcpAlertPulse`, `cmcpAlertAmbient`, `cmcpHitShake`: theme decides. Motion settings from Accessibility override them | no |
@@ -88,7 +88,7 @@ Every field of squatClient's `config.Settings` today (`internal/config/types.go`
 | Advanced | Development | per-world `devHttp` (loopback http for a local game) shown here with a warning | yes |
 | Advanced | Script limits | **new** every limit in "Limits that stop a runaway package": global values, and a per-world override where an empty field inherits the global value (stored as `core.ScriptLimits` JSON under the setting names below) | yes |
 
-World fields that are connection details (name, group, host, port, tls, tlsVerify, encoding, via, notes, login, autoConnect, macrosFile, gameType) stay in the world editor. Squatter records lose `kind=tf-squatterd`, `automation` and `flavor` when tf-squatterd retires; every squatter is a wpmu.
+World fields that are connection details (name, group, host, port, tls, tlsVerify, encoding, via, notes, login, autoConnect, macrosFile, gameType) stay in the world editor.
 
 ## Per-world overrides are visible, and reset in one click
 
@@ -145,7 +145,7 @@ On Windows the startup files carry `.tf` so they open in an editor. In every cas
 
 **The world list is TinyFugue.** `~/.wpmu/worlds.tf` holds one `/test addworld(...)` line per world, exactly what `/saveworld` writes, so wpmu loads and saves it with its own interpreter and a person edits it as any TF world file. It carries what TinyFugue knows of a world (name, type, host, port, character, TLS). A world added in either client shows up in the other: the GUI reads the file again when it changes. TF format was chosen over JSON because wpmu, the TinyFugue-compatible client, then needs no second world store and `/saveworld` keeps working; the GUI's richer fields go to `client.json` keyed by the TF world name, so a `/saveworld` from wpmu loses none of them. The GUI never writes a password into `worlds.tf` (its passwords are in the keychain); a password wpmu put there is kept when the GUI rewrites the file, and used when the GUI connects that world. A world's TF name is its display name with blanks and characters TF macros cannot quote replaced by `_`.
 
-**Migration.** On its first start with no `client.json`, the WaypointMU Client reads its earlier folder (`<OS config dir>/WaypointMU`), or else squatClient's (`<OS config dir>/SquatClient`), once, never changing either: settings, window, squatters and worlds go into `client.json` and `worlds.tf`, and each world's history into `client-history/`.
+**Migration.** On its first start with no `client.json`, the WaypointMU Client reads its earlier folder (`<OS config dir>/WaypointMU`), or else `<OS config dir>/SquatClient`, once, never changing either: settings, window, squatters and worlds go into `client.json` and `worlds.tf`, and each world's history into `client-history/`.
 
 ## wpmu: the rc file is the preferences window
 
@@ -424,21 +424,20 @@ Rules for packages: scripts read these through `wpmu.display()` (`screenReader`,
 
 wpmu: `/set screenreader=on` turns off the status line clock and partial redraws, prints prompts on their own line, and renders gauges as "Hull 72 of 100".
 
-## Migration from squatClient's settings file
+## Migration from an earlier settings file
 
 | Today | Becomes |
 |---|---|
 | `truecolor: true \| false` | `colorDepth: auto` \| `256` |
 | `cmcpCalm: true` | `motion: calm` |
 | `useShipTheme` | removed; `consoleThemeMode` already carries it |
-| `tfHideQueries`, squatter `kind`/`automation`/`flavor` | removed with tf-squatterd |
 | world `localEcho`, `soundMuted`, `layout`, `cmcp`, `devHttp` | moved under the world's `overrides` |
 | `screenReader`, `minContrast` | unchanged keys, shown in Accessibility |
 
-The settings file keeps a `version`; the WaypointMU Client's `migrate()` (carried over from squatClient's internal/config) gains these steps and writes the new version. An old build reading a new file ignores unknown keys and falls back to defaults for removed ones.
+The settings file keeps a `version`; the WaypointMU Client's `migrate()` gains these steps and writes the new version. An old build reading a new file ignores unknown keys and falls back to defaults for removed ones.
 
 ## Decisions applied
 
 Every open question is decided in 01-decisions.md and the text above follows it: packages ask at first use, extensions at install (Q-PRF1); a new signer on a CMCP 0.3 package applies with a notice line (Q-PRF2); wpmu reads `~/.tfrc` then `~/.wpmurc`, falls back to `~/.gtfrc` with a notice, and copies `~/.gtf/` (N2); "squatter" keeps its name and `squatter_*` settings (N1); limits as in the table, TF exempt from wall-clock limits, package disabled after 3 hard breaches in 60 s, all overridable per world (C7); install from file first, the mpkg index later behind a setting (Q-PRF5); minimum contrast off (Q-PRF6); hash pins per game origin (C11); size caps per kind (C24); screen reader auto in the GUI, off in wpmu (C23); `.wpk` archives (R2a); `head_lock_idle` (Q-FWD2); raw sends allowed, rate-limited, with a per-world switch (Q-C032). The session, gmcp, workspace and store permissions and the registry rows were added from 11.
 
-Sources: squatClient internal/config/types.go and SettingsDialog.tsx (today's settings), gtf variable names in internal and docs, cmcp spec 8.8 and 10, Mudlet's profile preferences tabs (organisation only).
+Sources: gtf variable names in internal and docs, cmcp spec 8.8 and 10, Mudlet's profile preferences tabs (organisation only).

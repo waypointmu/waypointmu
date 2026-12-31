@@ -13,7 +13,7 @@ import (
 	"github.com/waypointmu/waypointmu/core"
 )
 
-// testdata/worlds.json has the exact shape of a real squatClient worlds.json (keys, order, types,
+// testdata/worlds.json has the exact shape of a real older worlds.json (keys, order, types,
 // indentation), with example hosts and names.
 func TestJSONRoundTripIsByteExact(t *testing.T) {
 	b := NewBook(Options{})

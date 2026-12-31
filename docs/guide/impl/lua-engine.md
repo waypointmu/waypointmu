@@ -37,7 +37,7 @@ whose line or input is being handled).
 | `wpmu.ui`, `wpmu.session`, `wpmu.items`, `wpmu.db`, `wpmu.http`, `wpmu.input`, `wpmu.settings`, `wpmu.pkg`, `wpmu.speech`, `wpmu.clipboard`, `wpmu.hints`, `wpmu.regex`, `gnext` | one table per engine package (`ui.go`, `session.go`, `items.go`, `db.go`, `http.go`, ...) |
 
 `squat` is a deprecated alias of the same table (`env.RawSetString("squat", api)`), kept for
-squatClient scripts.
+older scripts.
 
 Side-effecting calls (`send`, `echo`, `notify`, `tf`, `var.set`, timers, registering rules) are
 suppressed and return `false` when the line being processed is a replay (`live == false`): replayed

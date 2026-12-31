@@ -2,8 +2,7 @@
 
 package session
 
-// capture.go: quiet reads (docs/design/03-go-client-api.md, "Capture: quiet reads"). Ported from
-// squatClientDaemon's pkg/engine/capture.go: commands go to the game bracketed by
+// capture.go: quiet reads (docs/design/03-go-client-api.md, "Capture: quiet reads"). Commands go to the game bracketed by
 // "think SQUATCAP-<token>-BEGIN" / "-END" marker lines, and the game lines that arrive between the
 // markers are handed to the caller instead of being shown, run through triggers or kept in
 // history. Captures on one session run one at a time, first come first served; a timeout ends one

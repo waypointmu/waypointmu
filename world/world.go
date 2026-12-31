@@ -17,7 +17,7 @@ import (
 type Format int
 
 const (
-	FormatJSON Format = iota // worlds.json (the WaypointMU Client's, squatClient's before it)
+	FormatJSON Format = iota // worlds.json (the WaypointMU Client's)
 	FormatTF                 // TF world file: /test addworld(...) lines, loaded by TF's own loader
 )
 

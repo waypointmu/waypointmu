@@ -4,7 +4,8 @@
 //go:build !js
 
 // Package tlsmigrate lets a live TLS client session be moved to another process
-// (squatterd reload) without a new handshake. It wraps a vendored, lightly
+// (a daemon reload or a
+// restart) without a new handshake. It wraps a vendored, lightly
 // patched copy of the Go standard library's crypto/tls (subpackage tls; see
 // README.md) that can export and re-import the record-layer state of an
 // established connection.

@@ -11,10 +11,9 @@ import (
 )
 
 // gametype.go is game-type detection: what kind of game a connection reached (PennMUSH,
-// CobraMUSH, Evennia, CircleMUD...), shared by the WaypointMU Client and wpmu. It is a port of
-// squatClientDaemon's pkg/engine/gametype.go with the same kinds, families and banner patterns,
-// plus MSSP FAMILY, GMCP Cobra.Server, the TF world type as a weak hint, and a confidence value
-// so a stronger signal replaces a weaker one (squatClient kept the first). A world's or the
+// CobraMUSH, Evennia, CircleMUD...), shared by the WaypointMU Client and wpmu. Signals are banner
+// patterns, MSSP FAMILY, GMCP Cobra.Server, the TF world type as a weak hint, and a confidence value
+// so a stronger signal replaces a weaker one. A world's or the
 // player's choice (the override) always wins. The Detector is loop-owned and does no I/O: the
 // client feeds it lines and protocol messages and sends the probe command it asks for.
 
@@ -34,8 +33,7 @@ func kind(t, family, name, banner string) GameKind {
 	return k
 }
 
-// GameKinds are the kinds, in the order banner patterns are tried (the first match wins). The
-// list and the patterns are squatClient's; "other" is valid as an override but is not a kind
+// GameKinds are the kinds, in the order banner patterns are tried (the first match wins). "other" is valid as an override but is not a kind
 // (its family is empty, so it gets no modules).
 var GameKinds = []GameKind{
 	// CobraMUSH comes first: it is derived from PennMUSH and its text may name PennMUSH too.
@@ -231,7 +229,7 @@ type Detector struct {
 	huh      int     // lines left in which an unknown-command answer to the probe is hidden
 }
 
-// BannerLines is how many lines are looked at for a banner while nothing is known (squatClient's 120).
+// BannerLines is how many lines are looked at for a banner while nothing is known (120).
 const BannerLines = 120
 
 // ProbeMaxTries is how many times a connection is probed.
@@ -417,7 +415,7 @@ func (d *Detector) GMCP(pkg, raw string) bool {
 // ProbeDue reports whether a version probe should be sent now: nothing better than a guess is
 // known (or only the generic MU*), no override is set, no probe is pending and the tries are not
 // used up. Clients ask after the automatic login (and after the player types a connect line),
-// a few seconds later, as squatClient did.
+// a few seconds later.
 func (d *Detector) ProbeDue() bool {
 	if d.override.typ != "" || d.probeTag != "" || d.probes >= ProbeMaxTries {
 		return false
@@ -438,8 +436,8 @@ func (d *Detector) Probe() string {
 // ProbeExpired drops a pending probe that was not answered (call it a few seconds after Probe).
 func (d *Detector) ProbeExpired() { d.probeTag, d.huh = "", 0 }
 
-// IsConnectLine reports a line the player typed that logs in (connect, conn, co): squatClient
-// probed a few seconds after one.
+// IsConnectLine reports a line the player typed that logs in (connect, conn, co); the probe
+// follows a few seconds after one.
 func IsConnectLine(s string) bool { return connectLineRe.MatchString(s) }
 
 var connectLineRe = regexp.MustCompile(`(?i)^\s*(connect|conn|co)\s+\S`)

@@ -173,8 +173,8 @@ func (e *Engine) screenCommand(name string) error {
 // objectRef is what /edit takes to the object editor: a dbref (#123), me or here, with an attribute after a slash.
 var objectRef = regexp.MustCompile(`(?i)^(#-?[0-9]+|me|here)(/\S+)?$`)
 
-// wrapEditCommand makes /edit #123 and /edit #123/ATTRIBUTE open the object editor, as they did in
-// squatClient. TinyFugue's /edit (macros) keeps everything else, and also what only looks like an
+// wrapEditCommand makes /edit #123 and /edit #123/ATTRIBUTE open the object editor.
+// TinyFugue's /edit (macros) keeps everything else, and also what only looks like an
 // object: a macro that has that very name (a macro called "here"), a line typed by a script or a
 // peer (an origin: the editor is the player's), and what is typed where the editor would not be
 // offered (not a MUSH, or no editor installed) unless it is plainly a dbref, which says how to get it.

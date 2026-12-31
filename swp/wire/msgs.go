@@ -70,8 +70,8 @@ type Hello struct {
 	// Ext announces protocol extensions, name -> extension-specific object (gtf addition, see
 	// docs/SWP-GTF.md). A server that does not know an extension ignores it.
 	Ext map[string]json.RawMessage `json:"ext,omitempty"`
-	// Offer is the simple form of the same announcement: a list of extension names (SquatClient's
-	// "Hello.Offer"); "gtf" offers the gtf extension version 1, optionally narrowed by feature names
+	// Offer is the simple form of the same announcement: a list of extension names
+	// ("Hello.Offer"); "gtf" offers the gtf extension version 1, optionally narrowed by feature names
 	// ("author" or "gtf.author"). The server answers in Welcome.Negotiated.
 	Offer []string `json:"offer,omitempty"`
 }
@@ -82,7 +82,7 @@ type Challenge struct {
 	T      string `json:"t"`
 	Nonce  string `json:"nonce"`
 	Server string `json:"server"`
-	// Kind is "" or "squatterd" for SWP daemons and "tf-squatterd" for TinyFugue bridges.
+	// Kind is "" or "squatterd", or "tf-squatterd" (TFSP, what wpmu announces).
 	// It is sent before hello so a client can refuse a mismatched server without
 	// revealing its public key.
 	Kind string `json:"kind,omitempty"`
@@ -102,7 +102,7 @@ type Welcome struct {
 	Sessions []proto.SessionInfo `json:"sessions"`
 	// Features lists optional protocol features the daemon supports, e.g. "noEcho".
 	Features []string `json:"features,omitempty"`
-	// Kind and Instance are set by tf-squatterd. Instance changes every time the
+	// Kind and Instance are set by kind "tf-squatterd". Instance changes every time the
 	// TinyFugue process restarts, so a client knows every old session is gone.
 	Kind     string `json:"kind,omitempty"`
 	Instance string `json:"instance,omitempty"`
@@ -110,7 +110,7 @@ type Welcome struct {
 	// sent by a daemon that supports reload (feature "reload").
 	Reload *proto.ReloadStatus `json:"reload,omitempty"`
 	// UpdateAvailable is the newest released version when it is newer than the running daemon
-	// (set only by squatterd with auto_update on; absent otherwise). Informational.
+	// (set only by a server with auto_update on; absent otherwise). Informational.
 	UpdateAvailable string `json:"updateAvailable,omitempty"`
 	// Ext answers the extensions the client announced in hello (gtf addition, docs/SWP-GTF.md). Only
 	// present when the client announced at least one extension the server speaks.
@@ -128,7 +128,7 @@ type Welcome struct {
 // announces it in welcome.features, and a client opts in by offering it in hello.offer
 // (wire.Client does); only then the holder sends welcome.holderId, SessionInfo.WorldID and Temp,
 // and honours world.refId and world.fresh. FeatureZlink is built (zlink.go). The control model's name is FeatureControl ("control", msgs_tf.go), also RESERVED for
-// squatterd: only tf-squatterd announces it today.
+// kind "squatterd": only kind "tf-squatterd" announces it today.
 const (
 	FeatureIDs = "ids"
 	// FeatureZlink is the optional compression of the relay-to-client link (zlink.go); MCCP never

@@ -4,9 +4,9 @@
 // wpmu with squatter=on) on this machine or another one. For each paired squatter
 // (config.Squatter) it runs a waypointmu front/remote Link whose sink is a front/gui Head, so the
 // engine's sessions, text and widget trees show in the window beside the local
-// engine's, and what the window does goes back through the link. This finishes squatClient's
-// squatter feature: pairing with a confirmed fingerprint, the connection list, link states,
-// Suspend/Resume and the "While you were away" summary.
+// engine's, and what the window does goes back through the link. Covered here: pairing with a
+// confirmed fingerprint, the connection list, link states, Suspend/Resume and the "While you were
+// away" summary.
 //
 // Security is the link's: wss:// with the engine's certificate pinned by fingerprint (confirmed by
 // the person when pairing), a device key kept in the OS keychain that never leaves the machine, a
@@ -582,7 +582,7 @@ func (s *Service) Suspended() bool {
 	return s.suspended
 }
 
-// Suspend is squatClient's /suspend: every attached engine's sessions are detached (they keep
+// Suspend is /suspend: every attached engine's sessions are detached (they keep
 // running there, recording what happens) and the links stay connected so session states still
 // arrive. It returns how many sessions were detached.
 func (s *Service) Suspend() int {

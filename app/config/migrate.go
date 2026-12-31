@@ -1,8 +1,8 @@
 package config
 
 // migrate.go: the client's files moved into ~/.wpmu (store.go). Migrate reads the old places once:
-// the folder the client used before (<config dir>/WaypointMU), else squatClient's
-// (<config dir>/SquatClient), never changing either.
+// the folder the client used before (<config dir>/WaypointMU), else
+// <config dir>/SquatClient, never changing either.
 
 import (
 	"encoding/json"

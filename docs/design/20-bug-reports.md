@@ -3,29 +3,9 @@
 Status: design, implemented with it (WaypointMU Client: Tools > Report a Bug...; wpmu: `/bugreport`).
 The diagnostics log (below) was added afterwards, with `/diaglog` in both clients.
 
-## What squatClient had
-
-squatClient had two entries in its **Help** menu, not Tools:
-
-- **Help > Diagnostics...**: a plain-text report (version, platform, web view, display, rendering
-  checks, settings with secrets replaced, squatter and session counts, the last 200 problems, paths).
-  Copy or save as a `.txt`. The WaypointMU Client has this already (`DiagnosticsDialog.tsx`,
-  `internal/diag`, `lib/diagnostics.ts`).
-- **Help > Send Diagnostics Log...** (`app_dlog.go`, `internal/app/diaglog.go`, `DiagLogDialog.tsx`):
-  a four-step walkthrough over squatClient's own diagnostics log (`internal/dlog`, a redacted on-disk
-  timeline). It wrote `squatclient-diagnostics-<build>-<date>.zip` to the Downloads folder and opened
-  `https://github.com/<repo>/issues/new?template=diagnostics.yml&...` with the build, OS, mode and the
-  last error lines filled in. The user dragged the zip into the form. Nothing was uploaded by the app;
-  no credentials were involved. A contact for private delivery was offered for people who would not
-  attach the log to a public issue.
-
-The WaypointMU Client first carried over the dialog but not the on-disk log (`diagLogAvailable = false`),
-so the menu entry was hidden there. The engine now has the log (`diaglog`, next section) and both clients
-write it; Help > Send Diagnostics Log... is back.
-
 ## The diagnostics log (both clients)
 
-Package `waypointmu/diaglog`, ported from squatClient's `internal/dlog` and simplified: a plain-text,
+Package `waypointmu/diaglog`: a plain-text,
 timestamped, redacted record of what went wrong and what led up to it, kept on disk so a crash, a
 script error from yesterday or a connection that failed overnight can be reported after the fact.
 
@@ -151,7 +131,7 @@ while a screenshot is taken.
    in the address, the list of files in the zip with their sizes, the text of each text file and the
    final screenshot. *Save and open the issue form* is disabled until the confirmation box ("I have
    read what will be included") is ticked. *Save the zip only* is there for people who would rather
-   send it another way. Next to the warning that the issue is public stands squatClient's private-
+   send it another way. Next to the warning that the issue is public stands a private-
    delivery sentence, built from the build's constants (`contactName`, `contactHost`, `contactPort`:
    Nveid, startrekkin.net, 1701): "If you don't want to attach the file to a public issue, submit the
    issue without it and say so, or contact Nveid at startrekkin.net port 1701 to arrange another

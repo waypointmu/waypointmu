@@ -60,7 +60,7 @@ type ClientOptions struct {
 	// TLSTune, if set, may adjust the TLS configuration of a wss:// connection (cipher suites, versions) after the
 	// fingerprint pinning is in place; used by tests of what a restricted client does.
 	TLSTune func(*tls.Config)
-	// ExpectKind, if set ("squatterd" or "tf-squatterd"), makes Dial refuse a server
+	// ExpectKind, if set (a kind, "squatterd" or "tf-squatterd"), makes Dial refuse a server
 	// of another kind BEFORE the public key is sent (see KindMismatchError). It also
 	// picks the default endpoint path (/swp or /tfsp).
 	// Ext announces protocol extensions in hello, e.g. {"gtf": {"v":1,"features":[...]}} (docs/SWP-GTF.md).
@@ -124,7 +124,7 @@ type (
 	Line struct{ proto.Line }
 	// Gmcp is a live GMCP entry.
 	Gmcp struct{ proto.GmcpMsg }
-	// Msdp is a live MSDP entry (tf-squatterd).
+	// Msdp is a live MSDP entry (kind "tf-squatterd").
 	Msdp struct{ proto.MsdpMsg }
 	// Control is a live control record entry (feature notices): who took control, when, why.
 	Control struct{ proto.ControlRecord }
@@ -211,7 +211,7 @@ type Client struct {
 	deviceID string
 	server   string
 	kind     string // "squatterd" or "tf-squatterd"
-	instance string // tf-squatterd: changes whenever TinyFugue restarts
+	instance string // kind "tf-squatterd": changes whenever the server restarts
 	reload   *proto.ReloadStatus
 	role     string
 	user     string

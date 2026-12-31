@@ -9,7 +9,7 @@ the holder in 36.
 Implementation note (2026-12-21): the model of sections 2, 6, 8 and 9 and the admin view of 7.1 are built on the
 integration branches (the manager is `head/control`; the relay side is wpmu's `internal/squatter/control.go`,
 `internal/relay/lock.go` and `adminview.go`), and wpmu's `docs/SQUATTER-CONTROL.md` has been rewritten to describe what is
-built; the "supersedes" list in section 12 is applied to that document. tf-squatterd `control.set` is retired: the
+built; the "supersedes" list in section 12 is applied to that document. `control.set` is retired: the
 Go types and client calls in `swp/wire` are marked Deprecated, and wpmu still answers it with today's answers for third-party
 peers. The web client's control UI over the multi-user bridge is built too (a second lock-head socket, typed `/assume`
 and `/release`, and View and Take control buttons beside Kick in the admin page, with a required reason of at least 3
@@ -28,7 +28,7 @@ Three control mechanisms exist or are specified, and they conflict:
   `Locked` (its comment at `:212`: "wpmu has no takeover locks yet, so Locked stays nil"). `head.lock` is not built: doc 05 lists `lock` under "Not built yet" (05, "Not built yet"), and no
   handler for it exists in `front/remote` or wpmu. The plan says to build control on the head.lock holder; that
   holder exists only as a design.
-- tf-squatterd `control.get`, `control.set`, `control.state` and `control.pending`, with two axes (input
+- `control.get`, `control.set`, `control.state` and `control.pending`, with two axes (input
   `tf`, `remote` or `both`; automation `tf` or `client`), four presets and `squat_takeover=ask`, an approval
   prompt (`swp/wire/msgs_tf.go:16`, `:85`, `:98`). wpmu's answer is always input both, automation tf, and
   `control.set` changes nothing (`internal/squatter/ext.go:75`).
@@ -49,7 +49,7 @@ Build on what exists. Map:
   work). Observer is a head with the existing role viewer (reads) or operator (reads and types). No new
   role is added. "View" in this document is a level, and the squatter already uses "view" for which
   session a head looks at (`head.view`); the wire fields keep distinct names.
-- Retire tf-squatterd `control.set` and its approval prompt for clients and relays we build. A third-party
+- Retire `control.set` and its approval prompt for clients and relays we build. A third-party
   daemon that only offers it keeps its own model, and a client that talks to one keeps speaking it. A plain
   peer of wpmu keeps getting today's answers (`input: both`, `automation: tf`, `control.set` changes nothing),
   which stay true for it: it runs no scripts, and the holder's scripts run.
@@ -352,4 +352,4 @@ changes; whether any server acts on one is not verified. So, in order of reliabi
 - `docs/SQUATTER-CONTROL.md`: the whole document (modes, commands, `SQUAT_CONTROL`, wire additions).
 - `docs/SWP-GTF.md`: section 9 (`control.*` for extension peers) and section 10's "Exactly-once rule" as it
   concerns who executes.
-- tf-squatterd `control.set` and `squat_takeover=ask`, for clients and relays we build.
+- `control.set` and `squat_takeover=ask`, for clients and relays we build.

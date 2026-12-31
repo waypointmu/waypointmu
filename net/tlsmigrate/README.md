@@ -1,6 +1,6 @@
 # pkg/tlsmigrate: handing a live TLS session to another process
 
-`squatterd reload` must not drop TLS connections to games. Go's `crypto/tls`
+A restart must not drop TLS connections to games. Go's `crypto/tls`
 cannot export an established connection, so this package vendors a copy of
 `crypto/tls` (subpackage `tls`, base version in `tls/UPSTREAM_GO_VERSION`) with
 a small patch that can **export** the record-layer state and **import** it into a

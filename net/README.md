@@ -13,12 +13,3 @@ TLS handshakes with the name (SNI, certificate check and pins), never the addres
 listing each address and why ("localhost 4101: ::1 connection refused, 127.0.0.1 connection refused").
 
 Moved from wpmu (formerly gtf) `internal/net` at wpmu commit 6c1ccd0, unchanged apart from import paths.
-
-## Pending ports from squatClientDaemon
-
-squatClientDaemon (retiring) has a separate stack with features this one lacks; they are ported here
-in a later step, not merged wholesale:
-
-- MNES / NEW-ENVIRON INFO updates when the charset or UTF-8 state changes (sCD `pkg/telnet`)
-- UTF-8 sniffing of servers that send UTF-8 without negotiating CHARSET (sCD `pkg/conn/sniff.go`)
-- `/localecho` requests through the squatter wire (no SWP message yet; see docs/design/05-forwarding.md)

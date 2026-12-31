@@ -8,7 +8,7 @@ package wire
 // (worlds.list) and hears every change (worlds.changed), whoever made it (the relay's own
 // terminal, a script, another display); an admin display may ask for edits (worlds.put,
 // worlds.rename, worlds.delete), which the relay applies as its own terminal would and then
-// broadcasts. These sit next to tf-squatterd's world.* messages (msgs_tf.go), which they extend:
+// broadcasts. These sit next to the TFSP world.* messages (msgs_tf.go), which they extend:
 // a world carries its group and game type, and its connected session.
 
 import "github.com/waypointmu/waypointmu/swp/proto"
@@ -24,7 +24,7 @@ const (
 )
 
 // Error codes of world edits, besides proto.ErrForbidden (not an admin), proto.ErrBusy (deleting a
-// connected world) and proto.ErrBadRequest. They are tf-squatterd's (and gtf's) codes.
+// connected world) and proto.ErrBadRequest. They are the TFSP (and gtf) codes.
 const (
 	ErrWorldConflict = "conflict"  // baseRev is stale; the error's data is {"current": RelayWorld|null}
 	ErrWorldNotFound = "not_found" // no such world

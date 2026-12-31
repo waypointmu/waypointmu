@@ -16,7 +16,6 @@ The numbers are the order the documents were written; they are not renumbered. T
 | 09-cmcp-0.3.md | CMCP 0.3 |
 | 10-mxp-pueblo.md | MXP and Pueblo |
 | 11-package-repository.md | Package repository |
-| 12-squatclient-reuse.md | Reuse from squatClient |
 | 13-ui-api.md | UI API |
 | 14-mudlet-functions.md | Mudlet function inventory |
 | 15-web.md | Web client |

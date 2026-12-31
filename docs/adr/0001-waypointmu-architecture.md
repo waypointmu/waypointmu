@@ -2,17 +2,14 @@
 
 - Status: accepted, 2026-12-02
 - Deciders: the owner, with design work recorded in `docs/design/`
-- Supersedes: the frozen `docs/STRUCTURE.md` of squatClientDaemon (and its copy in squatClient)
 
 ## Context
 
 Three programs grew up around one idea: a MU* client with TinyFugue-compatible scripting and rich game interfaces.
 
 - **gtf** is a terminal client built on gtfparser, our TinyFugue interpreter. It runs everything on one goroutine (an actor) and stays TinyFugue-exact.
-- **squatClientDaemon** is one large Go module: an engine (`pkg/engine`, `pkg/tfengine`, `pkg/lua`), telnet and TLS code, the squatter wire protocol (SWP), and two daemons (`squatterd`, `tf-squatterd`, the latter bridging a patched real TinyFugue). Its engine uses 19 mutexes, an event bus and a separate Lua lock.
-- **squatClient** is a Wails desktop app that embeds squatClientDaemon's engine in-process.
 
-Because squatClientDaemon is one module, gtf copied five of its packages rather than import it all. The result is about 28 to 30 thousand duplicated Go lines: an identical patched crypto/tls (15.4k), two copies of SWP, auth and scrollback (6.6k), two separately written CMCP controllers (3.3k each), two telnet stacks, three world models and two byte-identical copies of the TF library. Three overlapping host interfaces sit between gtfparser, the engine and Lua. Only Lua and TF are scriptable; game interfaces (CMCP 0.2) are JSON data interpreted twice, in Go, once per client. Mudlet packages, the most common client packages in the MUD world, cannot run.
+Sharing an engine as one large module meant copying packages instead: about 28 to 30 thousand duplicated Go lines, three overlapping host interfaces between gtfparser, the engine and Lua, and only Lua and TF scriptable. Game interfaces were JSON data interpreted once per client, and Mudlet packages, the most common client packages in the MUD world, could not run.
 
 The owner decided (2026-12-02) to rebuild around one shared engine, rename the platform WaypointMU, support Mudlet packages, add JavaScript for game-delivered interfaces, and keep TinyFugue compatibility as a hard gate.
 
@@ -20,7 +17,7 @@ The owner decided (2026-12-02) to rebuild around one shared engine, rename the p
 
 ### Names
 
-The platform is **WaypointMU** ("a MU* client"). The desktop app is the **WaypointMU Client** (new repository `waypointmu-client`), replacing squatClient. gtf becomes **wpmu**, the TinyFugue-compatible terminal client; `wpmu --headless` replaces squatterd and tf-squatterd. The engine is the Go module `github.com/waypointmu/waypointmu`. The script global is `wpmu`. The package registry is `waypointmu-packages`. gtfparser, CMCP, SWP and the "squatter" feature keep their names. Licence: GPL-3.0-or-later.
+The platform is **WaypointMU** ("a MU* client"). The desktop app is the **WaypointMU Client** (repository `waypointmu-client`). gtf becomes **wpmu**, the TinyFugue-compatible terminal client; `wpmu --headless` is the headless engine. The engine is the Go module `github.com/waypointmu/waypointmu`. The script global is `wpmu`. The package registry is `waypointmu-packages`. gtfparser, CMCP, SWP and the "squatter" feature keep their names. Licence: GPL-3.0-or-later.
 
 ### One module, one engine
 
@@ -32,7 +29,7 @@ gtf's model wins (`docs/design/02-concurrency.md`): one engine loop goroutine pe
 
 ### Three languages on one Client API
 
-- **TF** stays an interpreter: gtfparser, unchanged in meaning. `lang/tf` is built from gtf's `internal/client` (the TF reference); squatClientDaemon's `tfengine` is retired except for features gtf lacks (`docs/design/08-tf-split.md`).
+- **TF** stays an interpreter: gtfparser, unchanged in meaning. `lang/tf` is built from gtf's `internal/client` (the TF reference) (`docs/design/08-tf-split.md`).
 - **Lua** is real Lua 5.1 (gopher-lua), one state per world, with our own Mudlet compatibility layer and `.mpackage` loader. Mudlet's behaviour is matched; its GPL code is never copied (`docs/design/07-lua-mudlet.md`).
 - **JavaScript** is QuickJS (modernc.org/quickjs, pure Go), one runtime per world, one realm per package. Games ship source, never bytecode.
 
@@ -62,15 +59,11 @@ Formats we define use zstd (`.wpk` = tar + zstd, `.ndjson.zst` logs, `.tar.zst` 
 
 wpmu must feel like TinyFugue and run TF scripts at least 99% compatibly. The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test.
 
-### Retirement
-
-squatClientDaemon (both daemons, the real-TinyFugue bridge and its TF patch) and squatClient retire once the WaypointMU Client and wpmu reach parity. Their reusable parts move into waypointmu or the WaypointMU Client as listed in `docs/design/12-squatclient-reuse.md`. Until then they receive bug fixes only.
-
 ## Consequences
 
 - About 28 to 30 thousand duplicated lines disappear; one engine serves every client.
 - TF, Lua and JS see the same sessions, triggers, GMCP state and widgets; a feature is written once.
-- gtf's concurrency model becomes the rule; squatClientDaemon's locks, bus and `ExecInCallback` are removed rather than ported.
+- gtf's concurrency model becomes the rule.
 - wpmu links QuickJS by default (pure Go, no cgo); binary size is measured, not gated.
 - One gtfparser release (v0.0.14) is needed: client hook events, a confirmed `/localecho`, and `FileHost`.
 - Mudlet packages become runnable inside a sandbox; packages that rely on the shell or arbitrary files will need grants or will not work.
@@ -80,7 +73,6 @@ squatClientDaemon (both daemons, the real-TinyFugue bridge and its TF patch) and
 
 ## Alternatives considered
 
-- **Keep squatClientDaemon as the engine and make gtf import it.** Rejected: one large module with a TF bridge, Lua and a TLS fork that gtf does not need, and a lock-based model that does not fit single-owner script runtimes.
 - **Compile TF to JavaScript.** Rejected: TF builds code from text at run time (`/eval`, `/%{cmd}`, dynamic `/let`); compiled TF would call back into the interpreter and put the 99% gate at risk.
 - **A Lua-to-JS (or JS-to-Lua) translator for Mudlet packages.** Rejected: Mudlet packages are trees of triggers and aliases plus Lua 5.1 code relying on 1-based tables, metatables, coroutines and byte strings; existing translators target Lua 5.3 or are hobby-grade. Real Lua 5.1 beside QuickJS on one API is simpler and exact.
 - **goja, v8go or cgo QuickJS for JavaScript.** Rejected for now: goja lacks memory limits and bytecode; v8go needs cgo and large binaries; cgo QuickJS breaks the no-cgo builds. The engine sits behind our own interface so the cgo build can be swapped in if profiling demands it.

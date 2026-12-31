@@ -228,7 +228,7 @@ People call an engine a display is attached to a **relay** (a relay group in the
 
 **Connecting on a relay** is part of `/connect` (`lang/tf` `WrapConnect`, used by both clients): `-r [relay]` opens the world on a relay (its address is sent when the world is defined here, otherwise it names the relay's own world), `-L` opens it here. After `-r` the next word is the relay when it names a paired relay (a relay beats a host or world of the same name; `-r --` or a quoted word forces the host reading); otherwise the relay used last, else the default relay, else the only paired relay; with several and none chosen, or none paired, `/connect` says so. A plain `/connect` follows the default ("Open new worlds on" in a relay group of the WaypointMU Client's World manager, `%connect_via` in wpmu: this computer unless set). TinyFugue's `-l -q -x -f -b` keep their meaning, and a `/connect` with no relay involved is TinyFugue's builtin, untouched. The last relay used is kept in `state.json` (section `gui`, or `tui` for wpmu). cairn-tf defines `/lconnect` (`/connect -L`) and `/rconnect` (`/connect -r`).
 
-**Reconnecting** an ended world held by a relay is feature `session`: `session.reconnect` {session} (with `id`; operator), answered with SWP v1's `session.created` (`reqId`, the new session, which may have a new id) or an error. The relay connects that world again as its own `/connect` would (by name while the world is defined there, else at the session's address). A relay that does not serve the feature (a gtf `tf-squatterd`, a wpmu before it) is too old: the display says so in the world's ended strip instead of asking.
+**Reconnecting** an ended world held by a relay is feature `session`: `session.reconnect` {session} (with `id`; operator), answered with SWP v1's `session.created` (`reqId`, the new session, which may have a new id) or an error. The relay connects that world again as its own `/connect` would (by name while the world is defined there, else at the session's address). A relay that does not serve the feature (an older wpmu, or another server of kind `tf-squatterd`) is too old: the display says so in the world's ended strip instead of asking.
 
 **Labels.** A relay world made with `/connect host port` has no name of its own (TinyFugue's `(unnamedN)`); a display shows it as `host:port @relay`, and the tab's hover text says which relay holds it.
 
@@ -397,7 +397,7 @@ welcome {"v":1,"t":"welcome", ...,
 
 | Peer | Gets |
 |---|---|
-| Plain SWP (old squatClient, squatterd-era) | Exactly today's traffic. A slow plain peer is still dropped at 1000 frames: it can't understand `head.resync` |
+| Plain SWP (no extension) | Exactly today's traffic. A slow plain peer is still dropped at 1000 frames: it can't understand `head.resync` |
 | ext.gtf only | Today's shared-control behaviour |
 | ext.head | Everything on this page, per agreed feature |
 | Wire break ever needed | SWP v2 with its own `v`; the server keeps serving v1 for two releases |
@@ -418,7 +418,7 @@ The extension lives in `front/remote` (it encodes the hub's messages, so it sits
 
 **Resync, as built.** The hub's per-head outbox resyncs a head's model and state from its snapshot (`Hub.Resync`). SWP entries are resynced on the wire: when an armed peer's queue fills, everything queued is dropped, `head.resync` {reason} is queued alone and every further frame is dropped; the head answers `head.resynced`, the engine detaches it from every session and lets frames through again, and the head re-attaches each session with `since` = the last seq it holds. Because nothing reaches the head between `head.resync` and its own attaches, its de-duplication floor never passes an entry it lost; replay comes from the ring with the PROTOCOL.md 5.1 seam. Plain peers are still dropped.
 
-**Link states** are squatClient's: `attached` (live), `detached` (`Suspend`: sessions detached, connection kept, sessions keep running in the engine), `unreachable` (with a problem: `unreachable`, `fingerprint_mismatch`, `auth_failed`, `rate_limited`, `connection_lost`), plus `connecting`, `idle`, `closed`. `Resume` re-attaches (connecting again first when needed) and the ring replays what was missed. `AutoReconnect` retries a lost link with backoff, never after a fingerprint or auth refusal.
+**Link states** are: `attached` (live), `detached` (`Suspend`: sessions detached, connection kept, sessions keep running in the engine), `unreachable` (with a problem: `unreachable`, `fingerprint_mismatch`, `auth_failed`, `rate_limited`, `connection_lost`), plus `connecting`, `idle`, `closed`. `Resume` re-attaches (connecting again first when needed) and the ring replays what was missed. `AutoReconnect` retries a lost link with backoff, never after a fingerprint or auth refusal.
 
 **In wpmu.** `wpmu --headless` with `squatter=on` serves ext.head: a peer that offers it is a `remote.Head` on wpmu's hub (a plain or ext.gtf-only peer is served as before). The hub forwards the widget trees (snapshot on attach and resync, then every `ui.Update`) and each world's window-manager arrangement for that head, once its `head.display` has attached it to every world's window manager at its size. Headless, `wpmu.display()` answers for the primary remote head, or before any has attached for `%headless_display` (`gui` by default, so a CMCP game's screens exist for the first window), and cmcp-0.2 keeps its own view (wpmu does not take the screen over with `cmcp.host`), so its screens are widget trees in window-manager windows that every head draws. An interactive wpmu is a head of another with `/attach host[:port] [code]`, `/attach suspend|resume|status` and `/detach`; the engine's sessions appear as `world@host` worlds (text only: their CMCP screens are drawn by the WaypointMU Client). The end-to-end test is wpmu's `TestHeadlessAttachLive` against the Evennia test game.
 
@@ -544,10 +544,10 @@ As built (2026-12-04, `front/remote/capture.go`): feature `capture` is offered w
 
 ## Refactor steps from today's code
 
-1. **One SWP copy.** Move gtf's `internal/squatter/{wire,proto,auth,scrollback,tlsutil}` (the newer copy, with `carry`, `wsconn`, `Ext`) to `waypointmu/swp`. squatClientDaemon's `pkg/{wire,proto,auth}` retire with it.
+1. **One SWP copy.** Move gtf's `internal/squatter/{wire,proto,auth,scrollback,tlsutil}` (the newer copy, with `carry`, `wsconn`, `Ext`) to `waypointmu/swp`.
 2. **Extract the hub.** The forwarding decisions in gtf's squatter backend (origin tagging: what remote clients see) become `head.Hub` with the class table and per-head outboxes. Behaviour identical; tests from `squatter_test.go` and `gtf_test.go` move with it.
 3. **gtf's terminal (becoming wpmu) becomes a head.** front/tui reads from its outbox. The "local" pseudo-peer in presence and NAWS becomes a real head. `wpmu --headless` starts with none.
-4. **The WaypointMU Client is a head.** In-process: front/gui on the same hub (replaces today's direct engine use in squatClient's `internal/app`). Remote: the swp client with `ext.head` (replaces attaching to squatterd).
+4. **The WaypointMU Client is a head.** In-process: front/gui on the same hub. Remote: the swp client with `ext.head`.
 5. **Resync instead of drop.** Overflow switches an ext.head peer to resync; plain peers keep today's drop.
 6. **ext.head features.** In order: `display`, `telnet`, `status`, `resync`, `model`, `act`, `keys`, `media`, `notify`, `lock`, `zstd`, `capture`, `workspace`.
 7. **Hooks.** Go interface first, then Lua and JS bindings, then the three TF hooks and `/head_echo`.
@@ -568,4 +568,4 @@ As built (2026-12-04, `front/remote/capture.go`): feature `capture` is offered w
 
 Every open question is decided in 01-decisions.md and the text above follows it: disk logs on headless wpmu are opt-in, per session, `.ndjson.zst` (Q-FWD1, R2c); the lock idle timeout is `/set head_lock_idle` (default 10 minutes) and an admin may break another admin's lock with a notice (Q-FWD2); prompts with no eligible head are queued (Q-FWD3); media goes by hash through the engine (Q-FWD4); a hidden world is hidden in every message (Q-FWD6); compression is zstd, not deflate (R2d); the TF head hooks follow gtfparser v0.0.14 (C18); "squatter" keeps its name everywhere, including SWP and its `gtf.*`/`ext.gtf` wire names (N1). The `workspace` and `capture` features were added from 11.
 
-Built on: squatClientDaemon `docs/PROTOCOL.md` (SWP v1), gtf `docs/SQUATTER.md` and `docs/SWP-GTF.md`, gtf `internal/squatter` (wire, carry, wsconn, naws, ext).
+Built on: SWP v1, wpmu `docs/RELAY.md` and `docs/SWP-GTF.md`, gtf `internal/squatter` (wire, carry, wsconn, naws, ext).

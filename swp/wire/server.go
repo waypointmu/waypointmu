@@ -33,12 +33,12 @@ import (
 type ServerConfig struct {
 	Backend    Backend
 	Auth       *auth.Store
-	ServerName string // e.g. "squatterd/0.1.0"
+	ServerName string // e.g. "wpmu/0.5.0"
 	Logger     *slog.Logger
 
-	// Kind is announced in challenge/welcome ("" means plain squatterd).
+	// Kind is announced in challenge/welcome ("" means "squatterd").
 	Kind string
-	// Path is the WebSocket endpoint (default "/swp"; tf-squatterd uses "/tfsp").
+	// Path is the WebSocket endpoint (default "/swp"; kind "tf-squatterd" uses "/tfsp").
 	Path string
 	// ExtraFeatures are advertised in welcome in addition to the backend-derived ones.
 	ExtraFeatures []string
@@ -782,7 +782,7 @@ func (s *Server) dispatch(c *client, cf ClientFrame) {
 }
 
 // ExtBackend is optionally implemented by a Backend that handles message types
-// beyond SWP v1 (tf-squatterd's control.* and world.* families). It is called,
+// beyond SWP v1 (the TFSP control.* and world.* families). It is called,
 // on the client's read goroutine, for every authenticated frame whose type is
 // not part of SWP v1. raw is the complete frame. handled=false means "not
 // mine": the frame is ignored (SWP forward compatibility).

@@ -27,7 +27,7 @@ import (
 	"github.com/waypointmu/waypointmu/ui"
 )
 
-// Link states, squatClient's (a link is what its squatter sessions were attached through).
+// Link states (a link is what a relay's sessions are attached through).
 const (
 	StateIdle        = "idle"        // made, never connected
 	StateConnecting  = "connecting"  //
@@ -360,7 +360,7 @@ func (l *Link) attachAll(ctx context.Context) error {
 	return first
 }
 
-// Suspend is squatClient's /suspend: every session is detached (the engine keeps them running and
+// Suspend is /suspend: every session is detached (the engine keeps them running and
 // recording) and the link stays connected so session states still arrive. It returns how many
 // sessions were detached.
 func (l *Link) Suspend(ctx context.Context) int {
@@ -1039,7 +1039,7 @@ func URLFor(hostport string, insecure bool) (string, error) {
 	return scheme + "://" + hostport + EnginePath, nil
 }
 
-// EnginePath is where an engine (wpmu, kind tf-squatterd) serves SWP; a URL without a path gets it.
+// EnginePath is where an engine (wpmu, kind "tf-squatterd") serves SWP; a URL without a path gets it.
 const EnginePath = "/tfsp"
 
 // withPath gives a URL without a path the engine's.

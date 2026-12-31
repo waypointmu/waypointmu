@@ -142,7 +142,7 @@ offered when the engine sets `Server.Worlds` (a `WorldsHost` over the client's `
   named world but DEFAULT and `(unnamedN)`, with `group` and `game_type` from `/worldset`, sorted by name;
   `groups` are the groups its worlds name. Every engine world event (`/addworld`, the `/listworlds -g` form,
   which gains a **Group** field, `/renameworld`, `/unworld`) and a `/worldset group=` or `game_type=` is a
-  `worlds.changed`. A display's edit runs through the same edit path as tf-squatterd's `world.put` (base
+  `worlds.changed`. A display's edit runs through the same edit path as the protocol's `world.put` (base
   revision, validation, live rename), sets group and game type, is broadcast once (its own events are quiet
   meanwhile), prints one audit line on the terminal, and, with `save` or `squatter_world_save`, rewrites only
   that world's line in the world file (a delete drops it).

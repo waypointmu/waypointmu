@@ -94,7 +94,7 @@ func (t *Theme) Extend(name string, over Theme) *Theme {
 	return c
 }
 
-// LCARS is the built-in LCARS theme, from squatClient's TNG skin: its roles, a red and a yellow
+// LCARS is the built-in LCARS theme, after the TNG skin: its roles, a red and a yellow
 // alert state, Antonio as the display font, pill buttons, elbows and bands, and the TNG sounds.
 func LCARS() *Theme {
 	return &Theme{

@@ -258,7 +258,7 @@ func (r *Runtime) newEnv(name, dir string) *scriptEnv {
 		api.RawSetString(ns, glua.LNil)
 	}
 	r.jsonHelpers(so)              // json.go: null, array and object
-	env.RawSetString("squat", api) // deprecated alias for scripts written for squatClient; same table
+	env.RawSetString("squat", api) // deprecated alias for older scripts; same table
 	so.gnext = r.gnextTable(L, so)
 	env.RawSetString("gnext", so.gnext)
 	return so

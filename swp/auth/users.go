@@ -23,7 +23,7 @@ import (
 
 // Named users with SSH keys (docs/SQUATTER-HUB.md). users.json lists the users and the public keys
 // each may log in with; user-pairing.json holds one-time codes bound to a user; audit.log records every
-// change. Like devices.json these are re-read on every call, so the `squatterd user` commands (separate
+// change. Like devices.json these are re-read on every call, so user commands run from separate
 // processes) need no IPC.
 
 // Roles of a user.
@@ -57,7 +57,7 @@ var userNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 // Issuer says who is asking for a key to be added or a pairing code to be created.
 type Issuer struct {
-	Kind string // "host" (the squatterd command line), "admin" (a remote admin) or "device" (the user's own key)
+	Kind string // "host" (the server's command line), "admin" (a remote admin) or "device" (the user's own key)
 	Name string // admin user name, or the user the device belongs to; used for the audit log
 }
 
@@ -72,7 +72,7 @@ type UserKey struct {
 	LastSeen    int64  `json:"lastSeen,omitempty"`
 }
 
-// User is a named account of the squatterd.
+// User is a named account on the server.
 type User struct {
 	Name      string    `json:"name"`
 	Role      string    `json:"role"`

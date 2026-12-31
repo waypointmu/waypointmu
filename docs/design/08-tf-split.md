@@ -4,7 +4,7 @@ Status (updated 2026-12-15): `go.mod` pins gtfparser v0.0.24; the v0.0.14 releas
 
 ## gtfparser keeps every TF meaning; waypointmu owns every side effect
 
-Almost nothing moves *out of* gtfparser. What moves is the glue: gtf's adapter (`internal/client`), the TF reference because gtf branched first and stayed TF-exact, becomes `waypointmu/lang/tf`, answering gtfparser's existing host interfaces with Client API services. squatClientDaemon's `tfengine` is retired; only features gtf lacks are ported. gtfparser needs one small release, and the existing TinyFugue harness, at today's baseline, gates every step.
+Almost nothing moves *out of* gtfparser. What moves is the glue: gtf's adapter (`internal/client`), the TF reference because gtf branched first and stayed TF-exact, becomes `waypointmu/lang/tf`, answering gtfparser's existing host interfaces with Client API services. gtfparser needs one small release, and the existing TinyFugue harness, at today's baseline, gates every step.
 
 ```
 +---------------------------------------------+   host        +------------+      +------------------------------+
@@ -22,7 +22,7 @@ Almost nothing moves *out of* gtfparser. What moves is the glue: gtf's adapter (
 ```
 
 - **No TF semantics move:** every rule TF defines stays in gtfparser.
-- **gtf's adapter becomes lang/tf:** sCD tfengine retired; its missing features ported.
+- **gtf's adapter becomes lang/tf.**
 - **One gtfparser release:** v0.0.14: hooks, echo, files.
 - **Gate:** wpmu's compatibility gate: gtf at `dc4b40a` goldens, `testdata/compat/deviations.txt` for intended differences (see below).
 
@@ -30,12 +30,12 @@ Almost nothing moves *out of* gtfparser. What moves is the glue: gtf's adapter (
 
 **If stock TinyFugue would print, store or decide it differently when it changes, it belongs to gtfparser.** If it touches a socket, a screen, a file outside the user's own TF files, another language or another device, it belongs to waypointmu, reached through a host interface gtfparser already defines.
 
-That makes the split mostly a move of glue code, not of TF code. gtfparser already delegates sockets, display, prompts, status drawing, paging and key codes through about 20 optional host interfaces (`host.go`, `terminal.go`, `triggers.go`, `limit.go`, `attrs.go`, `hooks_fire.go`). Today two programs implement them twice: gtf directly in `internal/client/hosts.go`, squatClientDaemon through its own second interface `tfengine.Host` plus an adapter `corehost.go`.
+That makes the split mostly a move of glue code, not of TF code. gtfparser already delegates sockets, display, prompts, status drawing, paging and key codes through about 20 optional host interfaces (`host.go`, `terminal.go`, `triggers.go`, `limit.go`, `attrs.go`, `hooks_fire.go`). gtf implements them directly in `internal/client/hosts.go`.
 
 ### Decisions in this document
 
 - gtfparser's host interfaces are the contract and are kept as they are. No new "v2 host" interface.
-- `waypointmu/lang/tf` is the only implementation, built from gtf's `internal/client` (`hosts.go`, `glue.go`, `session.go`, `keys.go`, `attrs.go`, `restart*.go`). Where gtf and squatClientDaemon differ, gtf wins. From sCD's `pkg/tfengine` only what gtf lacks is ported: the multi-session event bus for GUI heads, `/log` into the logs directory, and the `/version` wording. `tfengine.Host` is deleted (R1).
+- `waypointmu/lang/tf` is the only implementation, built from gtf's `internal/client` (`hosts.go`, `glue.go`, `session.go`, `keys.go`, `attrs.go`, `restart*.go`). Added for GUI heads: the multi-session event bus, `/log` into the logs directory, and the `/version` wording (R1).
 - gtfparser's own input editor (`in.Input()`, wired in gtf at `client.go:161`) stays the input line of wpmu's TUI and the input path for typed lines from every head; gtf's `/restart` state carry is kept.
 - TF macros (triggers, hooks, bindings) live only in gtfparser's macro table; lang/tf registers no per-macro entries in `trigger.Registry`.
 - gtfparser's `Runner` stays for other embedders (`gtfrun`), but waypointmu does not use it: `core.Loop` drives `RunDue`/`NextDue`.
@@ -70,8 +70,7 @@ Side: **stays** in gtfparser untouched; **host** = stays, calls the Client API t
 | Runner (actor) | runner.go | stays | Kept for gtfrun; waypointmu uses core.Loop | low |
 | Extension and registry | extension.go, registry.go | stays | How lang/tf adds client commands | low |
 | gtf adapter | gtf internal/client/hosts.go, glue.go, attrs.go, session.go (hook firing), keys.go, restart\*.go | moves | Becomes lang/tf: the reference (R1) | medium |
-| sCD adapter | sCD pkg/tfengine/\*, pkg/engine/host_tf.go | retired | Not merged; only the features gtf lacks are ported (event bus for GUI heads, /log in the logs directory, /version wording); tfengine.Host deleted | medium |
-| Sending, sockets, display, prompts, NAWS, bell, notifications, GMCP data | host implementations in gtf and sCD | moves | Client API: session, line, head, media, gmcp | low |
+| Sending, sockets, display, prompts, NAWS, bell, notifications, GMCP data | host implementations in gtf | moves | Client API: session, line, head, media, gmcp | low |
 
 ## The host interface lang/tf implements
 
@@ -86,7 +85,7 @@ import (
 )
 
 // host is the single gtfparser host, built from gtf's internal/client/hosts.go
-// (the TF reference). squatClientDaemon's tfengine.Host and corehost.go are retired.
+// (the TF reference).
 type host struct {
 	e    *wp.Engine
 	in   *gtfparser.Interp
@@ -501,10 +500,10 @@ New things (widget panes, images, CMCP screens, workspaces) appear only when a s
 1. **Hold the baseline.** wpmu's `make compat` (goldens from gtf@`dc4b40a`, in CI) is the gate; every step below must keep it at zero unexpected differences.
 2. **gtfparser v0.0.14 (one release).** `extension.go`: `HookEvents`, validated against `hookTable`; `hooks.go`: lookup includes extension events; `terminal.go`: `/localecho` notifies a request, add `ConfirmLocalEcho`; `FileHost` at the seven open sites with the os fallback. Cases in `testdata/cases/hooks*.tf` unchanged; new unit tests for each. Tag, update `CORE-CHANGES.md`.
 3. **Create `waypointmu/lang/tf` from gtf's adapter** (R1): `gtf/internal/client/hosts.go` -> `host.go`; `attrs.go` -> `attrs.go`; the hook firing in `session.go` and `glue.go` -> `hooks.go`; `keys.go` and gtfparser's input editor (`in.Input()`, `client.go:161`) -> `input.go`; `restart*.go` state carry -> kept for wpmu's `/restart`; `client.go`'s `gtfparser.NewRunner` -> `loop.go` (schedule `RunDue` at `NextDue` on `core.Loop`).
-4. **Port only what gtf lacks from squatClientDaemon:** the multi-session event bus GUI heads need, `/log` into the logs directory, and the `/version` wording (`pkg/tfengine/extension.go` -> `ext.go`). Status rows and the world bridge are written on gtf's model, not copied from `tfengine/status.go` and `worlds.go`. `corehost.go`, `engine/host_tf.go` and `tfengine.Host` are deleted.
+4. **Add what GUI heads need:** the multi-session event bus, `/log` into the logs directory, and the `/version` wording (`ext.go`). Status rows and the world bridge are written on gtf's model.
 5. **Add the rest of lang/tf:** `input.go` (the input order above), `dispatch.go` (LineResult -> Cursor), `policy.go` (Principal -> origin), `more.go`, `keys.go` (`KeySuspender`), `ext.go` commands from other documents: `/worldset`, `/worldimport`, `/head_echo`, `/lua`, `/js`, `/pkg`, `/ext`, `/grants`, `/scripts`.
 6. **Switch gtf (becoming wpmu)** to waypointmu + lang/tf + front/tui. Gate: the harness and feel suite unchanged from the baseline.
-7. **Build the WaypointMU Client** on front/gui with lang/tf; squatClient's `internal/app` tfmirror and the sCD TF packages retire with squatClient and squatClientDaemon.
+7. **Build the WaypointMU Client** on front/gui with lang/tf.
 
 ### lang/tf files
 
@@ -529,4 +528,4 @@ gtfparser keeps `runner.go`, `cmd/gtfrun` and the harness. Nothing in gtfparser 
 
 ## Decisions applied
 
-Every conflict and open question is settled in 01-decisions.md and applied above: gtf is the TF reference and sCD's tfengine is retired (R1); every typed line goes through gtfparser first and Lua and JS aliases run at the send boundary (C14); one gtfparser release, v0.0.14 (Q-TFS5); the oracle at `42a33ea^` after confirming bug-fix-only commits (Q-TFS1); `%more` paging is TUI only (Q-TFS2); `/worldimport` and `/worldset` keep their names (Q-TFS4); rc files and the data folder (N2); the existing harness is the gate (C26). The world database stays inside gtfparser (C16), extra world fields use `/worldset` (C17), TF macros stay in gtfparser's table (C15), and the `HEAD_*` hooks ship with v0.0.14 (C18). Key suspension for workspaces was added from 11.
+Every conflict and open question is settled in 01-decisions.md and applied above: gtf is the TF reference (R1); every typed line goes through gtfparser first and Lua and JS aliases run at the send boundary (C14); one gtfparser release, v0.0.14 (Q-TFS5); the oracle at `42a33ea^` after confirming bug-fix-only commits (Q-TFS1); `%more` paging is TUI only (Q-TFS2); `/worldimport` and `/worldset` keep their names (Q-TFS4); rc files and the data folder (N2); the existing harness is the gate (C26). The world database stays inside gtfparser (C16), extra world fields use `/worldset` (C17), TF macros stay in gtfparser's table (C15), and the `HEAD_*` hooks ship with v0.0.14 (C18). Key suspension for workspaces was added from 11.

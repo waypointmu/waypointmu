@@ -4,11 +4,10 @@ Status: approved 2026-12-02
 
 ## One engine, three languages, two front ends
 
-Fold gtf, squatClientDaemon and squatClient onto one shared engine, **waypointmu**, the core of the WaypointMU platform (a MU* client). TF, Lua and JavaScript all bind to its Client API. A GUI layer and a TUI layer turn its output into pixels or terminal cells. gtf becomes **wpmu**, the TinyFugue-compatible WaypointMU terminal client, and `wpmu --headless` takes over squatClientDaemon's daemon job. squatClient and squatClientDaemon retire; the new **WaypointMU Client** desktop app replaces squatClient and reuses what fits from it.
+Put every client on one shared engine, **waypointmu**, the core of the WaypointMU platform (a MU* client). TF, Lua and JavaScript all bind to its Client API. A GUI layer and a TUI layer turn its output into pixels or terminal cells. gtf becomes **wpmu**, the TinyFugue-compatible WaypointMU terminal client, `wpmu --headless` is the headless engine, and the **WaypointMU Client** is the desktop app.
 
 | Figure | Meaning |
 |---|---|
-| 28-30k | duplicated Go lines removed |
 | 1 | Client API under TF, Lua and JS |
 | 2 | front-end layers, GUI and TUI |
 
@@ -51,7 +50,6 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 09-cmcp-0.3.md | CMCP 0.3 |
 | 10-mxp-pueblo.md | MXP and Pueblo |
 | 11-package-repository.md | Package repository, workspace API, object editor |
-| 12-squatclient-reuse.md | Reusing squatClient in the WaypointMU Client |
 | 13-ui-api.md | UI API: window manager, screens, windows, workspaces |
 | 16-standard-library.md | The standard library, Mudlet 5.1.2, cross-language calls |
 | 17-devtools.md | Developer Tools: console, protocol inspector, events, captures |
@@ -60,61 +58,45 @@ Dependencies only point down. The core never imports a language or a front end, 
 | 23-persistent-scrollback.md | Persistent scrollback: every world's lines as objects in SQLite (zstd), surviving /restart, re-attach, crash and restart |
 | 24-execution-contexts.md | Execution contexts and the debug protocol: the main loop runs no script; TF, each global extension and each world's packages run in their own context (own goroutine from P3) and talk by messages; line order, one-way bounded waiting, restart; a CDP-like debug protocol (breakpoints, logpoints, stepping, tracing, stop-script) in process, over the GUI socket and ext.head; interpreter hooks; phases P1 to P3 |
 | 25-package-scope-activation.md | Packages: install once into a library, activate globally or per world (with order); scope and trust; the Client API split into world, client and outside reach with perm mapping; runtime needs per package; Package Manager and World manager UI, attached worlds; /package -w/-g/-a -e/-d; security review; phases (design for review) |
-| 26-world-manager-and-game-type.md | World manager parity with squatClient (gap table) and game-type detection in the engine (session.Detector): signals, confidence, override, probe |
+| 26-world-manager-and-game-type.md | World manager and game-type detection in the engine (session.Detector): signals, confidence, override, probe |
 
 ## Names
 
-The platform is WaypointMU. Names below are for what we build; text that describes today's code keeps the real repo names (squatClient, squatClientDaemon, gtf).
+The platform is WaypointMU. Names below are for what we build.
 
 | Thing | Name | Was |
 |---|---|---|
 | Platform | WaypointMU, "a MU* client" | Squat |
-| Desktop app | WaypointMU Client (new repo `waypointmu-client`; reuses what fits from squatClient) | squatClient, retired with squatClientDaemon |
-| Terminal client | `wpmu`, the TinyFugue-compatible WaypointMU terminal client; headless `wpmu --headless` | gtf; squatterd |
-| Engine module | `github.com/waypointmu/waypointmu`: `core`, `lang/tf`, `lang/lua`, `lang/js`, `front/gui`, `front/tui`, `net`, `swp`, `store` ... | squatengine |
+| Desktop app | WaypointMU Client (repo `waypointmu-client`) | - |
+| Terminal client | `wpmu`, the TinyFugue-compatible WaypointMU terminal client; headless `wpmu --headless` | gtf |
+| Engine module | `github.com/waypointmu/waypointmu`: `core`, `lang/tf`, `lang/lua`, `lang/js`, `front/gui`, `front/tui`, `net`, `swp`, `store` ... | - |
 | Script global | `wpmu` in Lua and JS (`wpmu.display()`, `wpmu.supports()`) | `squat` |
 | Mudlet shim | `wpmucompat.lua` | squatcompat.lua |
 | Package tooling | TS types `@waypointmu/api`, CLI `wpmupkg` | @squat/api, squatpkg |
 | Build tags | `wpmu_nodb` (SQLite is the only database), `wpmu_nojs` | sqmu_* |
 | rc and data | `~/.tfrc` (as TF) plus `~/.wpmurc`; data in `~/.wpmu/` | .gtfrc, ~/.gtf/ |
-| Client names | `getClientInfo().name` "WaypointMU"; Core.Hello "WaypointMU" and "wpmu" | SquatClient, gtf |
+| Client names | `getClientInfo().name` "WaypointMU"; Core.Hello "WaypointMU" and "wpmu" | gtf |
 | Package registry | `github.com/waypointmu/waypointmu-packages` | - |
 | Unchanged | gtfparser (the TF interpreter), CMCP, the SWP wire protocol, the squatter feature and its wire names (ruling N1) | - |
-
-## Today, gtf copies what it cannot import
-
-squatClientDaemon is one big module. To use five of its packages, gtf would have pulled in its TinyFugue bridge, Lua and TLS fork too, so it copied them instead (`gtf/docs/SQUATTER.md:266`). The duplication follows from that one choice.
-
-| Duplicated | Where | Lines |
-|---|---|---|
-| Patched crypto/tls | gtf `internal/net/tlsmigrate`, sCD `pkg/tlsmigrate`; identical | 15.4k |
-| Squatter wire, auth, scrollback | gtf `internal/squatter/*` copies of sCD; gtf's copy is ahead | 6.6k |
-| CMCP controller | gtf `client/cmcp*.go` and sCD `engine/cmcp*.go`, written separately | 3.3k |
-| Telnet stack | two separate stacks; gtf's is better (RFC 1143, option registry) | 2k |
-| World model | three: gtf, sCD engine, squatClient config | - |
-| TF library | gtf and squatClient, byte-identical | 776 KB |
-| gtfparser-tflib | untracked stale copy of gtfparser; nothing imports it | deleted 2026-12-02 |
-
-Today's dependencies: gtf, squatClientDaemon and squatClient import gtfparser v0.0.13; squatClient imports squatClientDaemon's engine; gtf copies five of its packages; gtf pins the cmcp SDK at tag v0.0.3 while the others use the local working copy, so the clients can run different SDKs without noticing.
 
 ## The modules and what goes in each
 
 Everything lives in the `waypointmu` module; the language and front-end layers are separate packages, so a binary links only what it imports.
 
-| Package | Contains | Comes from | Used by |
-|---|---|---|---|
-| gtfparser (separate repo) | TF interpreter, host interfaces, world DB, status model, pcre | unchanged, GitHub | waypointmu/lang/tf, wpmu |
-| waypointmu (core) | Client API: sessions, worlds, trigger engine, GMCP state, files, store, timers, events, widget tree, sound, permissions, packages | sCD pkg/engine, pkg/tfengine; gtf client pieces | everything above it |
-| waypointmu/lang/tf | gtfparser host adapter, TF attribute rendering, the TF script library (one copy) | gtf internal/client (hosts.go, glue.go, session.go, keys.go, attrs.go, restart*) as the reference (R1); from sCD tfengine only what gtf lacks; one of the two lib/tf copies | WaypointMU Client, wpmu |
-| waypointmu/lang/lua | gopher-lua runtime, wpmu.* API, Mudlet compat, rex_pcre2, mpackage loader | sCD pkg/lua (2.6k lines) | WaypointMU Client, wpmu (optional) |
-| waypointmu/lang/js | QuickJS runtimes, wpmu.* API, bytecode cache (zstd), manifests, .wpk packages | new | WaypointMU Client, wpmu (default; wpmu_nojs leaves it out) |
-| waypointmu/front/gui | widget tree to React and Wails events | squatClient frontend src/layout, src/cmcp, src/gfx models | WaypointMU Client |
-| waypointmu/front/tui | widget tree to 24-bit cells | gtf internal/ui, cmcpui, layout | wpmu |
-| waypointmu/net | telnet options, conn, TLS handoff, ANSI to spans, MSDP | gtf internal/net (base) + sCD telnet, conn, msdp, ansi | waypointmu |
-| waypointmu/swp | squatter wire protocol, pairing, scrollback, test MUD | sCD pkg/wire, auth, proto + gtf additions | waypointmu, wpmu |
-| waypointmu/cmcp | the CMCP protocol core, one per connection (R7): handshake, editions, scopes, contexts, subscriptions, merge-patched data, transfers and their checks, commands, `Sound.*` | moved from gtf client/cmcp*.go over the cmcp Go SDK (sCD engine/cmcp*.go is not carried over) | every front end; scripts through `wpmu.cmcp.*` |
-| cmcp-0.2 (waypointmu-libs) | the CMCP 0.2 presentation in TypeScript: definitions and layout packs to the widget tree, bindings, pack actions | new | WaypointMU Client, wpmu (a library from waypointmu-libs, runs in QuickJS) |
-| cmcp sdk (separate repo) | spec, schemas and Go types for servers and tests; no client logic | cmcp repo | servers, tests |
+| Package | Contains | Used by |
+|---|---|---|
+| gtfparser (separate repo) | TF interpreter, host interfaces, world DB, status model, pcre | waypointmu/lang/tf, wpmu |
+| waypointmu (core) | Client API: sessions, worlds, trigger engine, GMCP state, files, store, timers, events, widget tree, sound, permissions, packages | everything above it |
+| waypointmu/lang/tf | gtfparser host adapter, TF attribute rendering, the TF script library (one copy) | WaypointMU Client, wpmu |
+| waypointmu/lang/lua | gopher-lua runtime, wpmu.* API, Mudlet compat, rex_pcre2, mpackage loader | WaypointMU Client, wpmu (optional) |
+| waypointmu/lang/js | QuickJS runtimes, wpmu.* API, bytecode cache (zstd), manifests, .wpk packages | WaypointMU Client, wpmu (default; wpmu_nojs leaves it out) |
+| waypointmu/front/gui | widget tree to React and Wails events | WaypointMU Client |
+| waypointmu/front/tui | widget tree to 24-bit cells | wpmu |
+| waypointmu/net | telnet options, conn, TLS handoff, ANSI to spans, MSDP | waypointmu |
+| waypointmu/swp | squatter wire protocol, pairing, scrollback, test MUD | waypointmu, wpmu |
+| waypointmu/cmcp | the CMCP protocol core, one per connection (R7): handshake, editions, scopes, contexts, subscriptions, merge-patched data, transfers and their checks, commands, `Sound.*` | every front end; scripts through `wpmu.cmcp.*` |
+| cmcp-0.2 (waypointmu-libs) | the CMCP 0.2 presentation in TypeScript: definitions and layout packs to the widget tree, bindings, pack actions | WaypointMU Client, wpmu (a library from waypointmu-libs, runs in QuickJS) |
+| cmcp sdk (separate repo) | spec, schemas and Go types for servers and tests; no client logic | servers, tests |
 
 **Decided: one Go module, `waypointmu`, with these as sub-packages.** One tag to release and no cross-module version skew. Go links only the packages a binary imports. wpmu links `lang/js` by default; a `wpmu_nojs` build leaves QuickJS out and speaks no CMCP. the CMCP protocol core is the engine's `cmcp` package (R7), and wpmu's built-in Go 0.2 screens stay beside the `cmcp-0.2` presentation over it; the binary size is measured and reported, not gated. An import test keeps dependencies pointing down, as gtf's archtest does now. gtfparser and the cmcp SDK stay separate repos, since they have other users. A package can still be split into its own module later without changing its API.
 
@@ -131,7 +113,7 @@ Route of a game line: Game (telnet bytes) -> net (ANSI -> spans) -> Session (per
 | GMCP state | parse, merge, change events, send | sCD GMCP handling |
 | Files | private folder per package, permission-checked | new |
 | Store | key/value and SQL, one file per package | modernc.org/sqlite |
-| Widget tree | layout constraints, widgets, theme tokens | squatClient layouts, gtf layout |
+| Widget tree | layout constraints, widgets, theme tokens | gtf layout |
 | Permissions | grants per world, package and extension | new |
 
 ## Three languages, one API, no translators
@@ -164,7 +146,7 @@ Modules the Lua side needs:
 
 ## TinyFugue compatibility is a release gate
 
-wpmu (gtf today) must feel like TinyFugue and run TF scripts at least 99% compatibly. The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test. No step of the refactor ships if it regresses the gate. The old route to real TF needed a modified TinyFugue (`src/squat.c` in ~/mush/clients/tinyfugue); that patch retires with tf-squatterd.
+wpmu (gtf today) must feel like TinyFugue and run TF scripts at least 99% compatibly. The gate is the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test. No step of the refactor ships if it regresses the gate.
 
 | Gate | How |
 |---|---|
@@ -226,7 +208,7 @@ CMCP JS packages differ: source only, delivered as `.wpk` (tar+zstd), hash pinne
 
 ## One widget tree, drawn two ways
 
-Scripts describe what to show; waypointmu/front/gui and front/tui decide how. Layout uses Geyser-style constraints (pixels, percentages, `100%-20px`) plus a cell unit that maps straight onto the terminal grid. Each widget says which front ends support it, so wpmu can implement a subset. The renderers themselves are not merged: wpmu's cell compositor (from gtf) and the WaypointMU Client's React (from squatClient) stay separate. What they share is the model.
+Scripts describe what to show; waypointmu/front/gui and front/tui decide how. Layout uses Geyser-style constraints (pixels, percentages, `100%-20px`) plus a cell unit that maps straight onto the terminal grid. Each widget says which front ends support it, so wpmu can implement a subset. The renderers themselves are not merged: wpmu's cell compositor (from gtf) and the WaypointMU Client's React stay separate. What they share is the model.
 
 | Widget | GUI | TUI |
 |---|---|---|
@@ -240,7 +222,7 @@ Scripts describe what to show; waypointmu/front/gui and front/tui decide how. La
 
 ## Scripts ask what the display can do; the renderer adapts
 
-Scripts always use full RGB. The front end reduces colours and simplifies widgets, so a session can move from the WaypointMU Client to wpmu without breaking. Mudlet is 24-bit too (`TBuffer.cpp` decodes `38;2`; `decho`/`hecho` take RGB), and so is squatClient. gtf currently always renders at 256 colours (`internal/ui/ui.go:94`); that gets fixed with this API.
+Scripts always use full RGB. The front end reduces colours and simplifies widgets, so a session can move from the WaypointMU Client to wpmu without breaking. Mudlet is 24-bit too (`TBuffer.cpp` decodes `38;2`; `decho`/`hecho` take RGB). gtf currently always renders at 256 colours (`internal/ui/ui.go:94`); that gets fixed with this API.
 
 **Telling clients apart:** a `wpmu` global marks our client. `getMudletVersion()` returns the Mudlet version we emulate. An optional MIT `wpmucompat.lua` lets one package run on both: on Mudlet it answers GUI, 24-bit, everything supported.
 
@@ -299,7 +281,7 @@ How it ships (ruling R6): TypeScript source in waypointmu-libs (`cmcp-0.2/`), bu
 
 The switch-over (R7):
 1. The protocol code of wpmu's native Go 0.2 client moved into the engine (`waypointmu/cmcp`); cmcp-0.2's TypeScript protocol code is deleted. The engine core is the only CMCP protocol code.
-2. The WaypointMU Client presents 0.2 through cmcp-0.2 over the core. squatClient's Go and TypeScript 0.2 controller is not carried over.
+2. The WaypointMU Client presents 0.2 through cmcp-0.2 over the core.
 3. wpmu presents through cmcp-0.2 (default) or its built-in Go screens, both over the same core; its parity test holds them equal to each other and to the goldens recorded before the move.
 4. The cmcp repo keeps the spec, schemas, conformance vectors and the Go SDK the core builds on.
 
@@ -311,17 +293,16 @@ A `wpmu_nojs` build has no QuickJS, so it speaks no CMCP.
 2. **TF compatibility gate** (done): the compatibility gate in wpmu (`make compat`, `scripts/compat.py`, `testdata/compat`): wpmu must print exactly what **gtf at commit `dc4b40a`** (gtf when the overhaul started) printed for every case, apart from the documented `testdata/compat/deviations.txt`. That baseline is the owner's ruling; stock TinyFugue is not the gate. gtfparser's own `scripts/difftest.py` against real tf stays gtfparser's internal test; it runs in CI (`.github/workflows/compat.yml`).
 3. **ADR and housekeeping**: ADR-0001 supersedes the frozen STRUCTURE.md. Delete gtfparser-tflib (done), add the repos to go.work, align the cmcp SDK version, rename gtf to wpmu.
 4. **Leaf packages**: TF library, swp, net (gtf's telnet as the base). The two Go CMCP controllers are not merged: gtf's protocol part becomes the engine's `cmcp` core (R7), the presentation is the cmcp-0.2 extension.
-5. **waypointmu core**: build the engine from gtf/wpmu's code (ruling R1), taking from squatClientDaemon only the features wpmu lacks, then the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
+5. **waypointmu core**: build the engine from gtf/wpmu's code (ruling R1), then the Client API: one trigger dispatch, GMCP layer, files, store, permissions.
 6. **lang/tf and lang/lua on the API**, before any JavaScript.
 7. **MXP and Pueblo in the first release**: in the engine's line pipeline. Wave 1: text styling, links, entities and the Pueblo handshake. Wave 2: images, sound, frames and gauges. See 10.
 8. **Widget tree, gui and tui layers**: the WaypointMU Client's React and wpmu's cells read one model.
-9. **gtf onto waypointmu, becoming wpmu, plus --headless** (risk): gtf runs everything on one goroutine; sCD's engine uses locks and an event bus. Adopt shared pieces first.
-10. **Retire squatClientDaemon and squatClient**: the WaypointMU Client replaces squatClient, reusing the parts 12 picks out; tf-squatterd and the real-TinyFugue bridge go with the daemon.
-11. **lang/js, Security tab, manifests**: QuickJS behind our interface, bytecode cache.
-12. **cmcp-0.2 extension and the engine core**: the CMCP protocol in `waypointmu/cmcp` (R7), CMCP 0.2 presented in QuickJS over it; held equal to wpmu's built-in Go screens by the parity test.
-13. **CMCP 0.3**: JavaScript packages on the widget tree.
-14. **Package registry and object editor extension** (see 11; plan of 2026-12-04: capture (done) → 16 P1 → 16 P2 → the editor port as a QuickJS extension on the JS cairn, installed on demand).
-15. **Mudlet compatibility**: Lua environment, modules, mpackage loader, Geyser, mapper.
+9. **gtf onto waypointmu, becoming wpmu, plus --headless** (risk): gtf runs everything on one goroutine; adopt shared pieces first.
+10. **lang/js, Security tab, manifests**: QuickJS behind our interface, bytecode cache.
+11. **cmcp-0.2 extension and the engine core**: the CMCP protocol in `waypointmu/cmcp` (R7), CMCP 0.2 presented in QuickJS over it; held equal to wpmu's built-in Go screens by the parity test.
+12. **CMCP 0.3**: JavaScript packages on the widget tree.
+13. **Package registry and object editor extension** (see 11; plan of 2026-12-04: capture (done) → 16 P1 → 16 P2 → the editor port as a QuickJS extension on the JS cairn, installed on demand).
+14. **Mudlet compatibility**: Lua environment, modules, mpackage loader, Geyser, mapper.
 
 ### Database: SQLite only
 
@@ -348,8 +329,7 @@ PCRE2 verbs ((*SKIP), (*PRUNE), (*COMMIT), (*ACCEPT), (*THEN)) and callouts fit 
 | CMCP JS packages | pushed and run like a website, sandboxed, no prompt |
 | Mudlet Lua packages | a game's Client.GUI push follows the Security setting Automatic/Ask/Never, default Never (stricter than Mudlet) |
 | Module layout | one waypointmu module with sub-packages |
-| Real TinyFugue bridge | retired with squatClientDaemon, along with the TF source patch; the gate is gtf@`dc4b40a`, not stock TF |
-| Names | platform WaypointMU; desktop app WaypointMU Client (replaces squatClient); terminal client wpmu (was gtf); engine module waypointmu |
+| Names | platform WaypointMU; desktop app WaypointMU Client; terminal client wpmu (was gtf); engine module waypointmu |
 | Squatter name | kept everywhere, including SWP and its `gtf.*`/`ext.gtf` wire names (N1) |
 | Hash pins and signatures | pins per game origin (host:port), package id and version; grants stay per world; signatures as in 06 (C11) |
 | Formats and database | zstd for our own formats, `.wpk` packages; SQLite only (R2, R3) |

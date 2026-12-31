@@ -305,7 +305,7 @@ func TestObjectEditorPackage(t *testing.T) {
 	}
 }
 
-// /edit #123 and /edit #123/ATTRIBUTE open the object editor (as in squatClient); anything else stays
+// /edit #123 and /edit #123/ATTRIBUTE open the object editor; anything else stays
 // TinyFugue's /edit.
 func TestEditOpensTheObjectEditor(t *testing.T) {
 	dir := t.TempDir()

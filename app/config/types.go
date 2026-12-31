@@ -1,5 +1,5 @@
 // Package config persists the WaypointMU Client's user data as JSON files in the OS
-// user-config directory (WaypointMU/; squatClient's SquatClient/ folder is imported once, see
+// user-config directory (WaypointMU/; a SquatClient/ folder is imported once, see
 // ImportLegacy): worlds, settings, squatters and window
 // state. Writes are atomic (temp file + fsync + rename) and every file carries
 // a version field for migrations. Game passwords are NOT stored here (see
@@ -182,20 +182,17 @@ type Squatter struct {
 	// yet (it was unreachable, or refused this device): they stay closed here.
 	Dismissed []string `json:"dismissed,omitempty"`
 	// Kind is "wpmu" (a wpmu engine, what the WaypointMU Client pairs with), "squatterd" (the
-	// default for records from before kinds existed) or "tf-squatterd" (squatClient's TinyFugue
-	// bridge).
+	// default for records with no kind) or "tf-squatterd". Only "wpmu" relays are attached to.
 	Kind string `json:"kind,omitempty"`
-	// Automation (tf-squatterd only): "tf" (default: TinyFugue runs the triggers, this client
+	// Automation (kind "tf-squatterd" only): "tf" (default: the far end runs the triggers, this client
 	// only displays) or "client" (this client runs them while it is connected).
 	Automation string `json:"automation,omitempty"`
-	// Flavor refines Kind: "gtf" marks a tf-squatterd that is GoTinyFugue's built-in squatter
-	// (docs/GTF-INTEGRATION.md). It speaks the same protocol, but its worlds and scripts are
-	// managed in gtf itself and it always runs its own triggers, so the app does not mirror
-	// worlds into it, upload scripts or offer takeover controls. Empty for everything else.
+	// Flavor refines Kind: "gtf" marks a "tf-squatterd" record that is wpmu's relay. Empty for
+	// everything else. Nothing reads it.
 	Flavor string `json:"flavor,omitempty"`
 }
 
-// FlavorGTF is Squatter.Flavor of a gtf squatter.
+// FlavorGTF is the Squatter.Flavor value "gtf".
 const FlavorGTF = "gtf"
 
 // Squatter kinds.
@@ -213,10 +210,10 @@ func (q Squatter) KindOrDefault() string {
 	return KindSquatterd
 }
 
-// IsGTF reports whether the squatter is the built-in squatter of GoTinyFugue.
+// IsGTF reports whether the record is kind "tf-squatterd" with flavor "gtf".
 func (q Squatter) IsGTF() bool { return q.IsTF() && q.Flavor == FlavorGTF }
 
-// IsTF reports whether the squatter is a TinyFugue bridge.
+// IsTF reports whether the record is kind "tf-squatterd".
 func (q Squatter) IsTF() bool { return q.KindOrDefault() == KindTFSquatterd }
 
 // Settings mirrors docs/UI-CONTRACT.md Settings.
@@ -284,7 +281,7 @@ type Settings struct {
 	// control of this session"). Empty by default and only ever what the player typed: never a
 	// host name. Sent to relays as hello.label (and as &label= by the web client).
 	ClientLabel string `json:"clientLabel"`
-	// ShowGagged shows lines TinyFugue gagged (tf-squatterd sessions) instead of hiding them.
+	// ShowGagged shows lines marked gagged (kind "tf-squatterd" sessions) instead of hiding them.
 	ShowGagged bool `json:"showGagged"`
 	// LocalEcho shows what you type in the output (off by default). A world can override it (World.LocalEcho); TinyFugue's %kecho (/kecho,
 	// /set kecho) changes it for every session, and wins over the settings once set. With a squatter the echo comes back from it.
@@ -306,8 +303,7 @@ type Settings struct {
 	SpeechKey      string `json:"speechKey"`
 	SpeechLanguage string `json:"speechLanguage"`
 	SpeechConsent  bool   `json:"speechConsent"`
-	// TFHideQueries sends TinyFugue (admin devices, squat_scripts on) a small script that keeps SquatClient's own
-	// queries (Object Editor, game type detection) off TinyFugue's screen. On by default.
+	// TFHideQueries is the tfHideQueries setting. Nothing reads it; it is on by default.
 	TFHideQueries bool `json:"tfHideQueries"`
 
 	SoundVolume    int                   `json:"soundVolume"` // 0..100 master

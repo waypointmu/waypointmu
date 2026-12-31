@@ -14,8 +14,7 @@ import (
 
 type rawJSON = json.RawMessage
 
-// JSONVersion is the worlds.json schema version this package reads and writes (squatClient's
-// config.CurrentVersion).
+// JSONVersion is the worlds.json schema version this package reads and writes.
 const JSONVersion = 1
 
 // jsonKnown are the per-world keys of worlds.json that map onto World fields.
@@ -23,7 +22,7 @@ var jsonKnown = map[string]bool{
 	"id": true, "name": true, "group": true, "host": true, "port": true, "tls": true, "tlsVerify": true,
 	"encoding": true, "via": true, "notes": true, "login": true, "autoConnect": true, "macrosFile": true,
 	"layout": true, "gameType": true,
-	// fields TF has that squatClient's worlds.json did not; written only when set
+	// fields TF has that older worlds.json files did not; written only when set
 	"type": true, "srcHost": true, "noProxy": true, "echo": true, "character": true, "temp": true, "hasSecret": true,
 }
 
@@ -149,8 +148,8 @@ func decodeWorld(raw json.RawMessage) (World, map[string]string, error) {
 	return w, sets, nil
 }
 
-// SaveJSON writes every world to a worlds.json file atomically, in squatClient's layout (version,
-// worlds; keys as squatClient writes them, then the per-world overrides worlds.json has keys for,
+// SaveJSON writes every world to a worlds.json file atomically, in the worlds.json layout (version,
+// worlds; the existing keys, then the per-world overrides worlds.json has keys for,
 // then keys this version does not know, unchanged). Temporary worlds are not saved.
 func (b *Book) SaveJSON(path string) error {
 	var worlds []json.RawMessage
@@ -272,7 +271,7 @@ func (b *Book) encodeWorld(w World) (json.RawMessage, error) {
 		}
 		o.add(k, v)
 	}
-	// TF-only fields, written only when set so a squatClient-written file round-trips unchanged
+	// TF-only fields, written only when set so an older file round-trips unchanged
 	if w.Type != "" {
 		o.add("type", w.Type)
 	}

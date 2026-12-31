@@ -3,8 +3,7 @@
 
 // Copied from github.com/itsnotyoutoday/squatClientDaemon (same author and license); see docs/SQUATTER.md.
 
-// Package proto defines the data types shared by every part of SquatClient and
-// squatterd: styled text spans, output entries (lines, GMCP), session
+// Package proto defines the data types shared by every part of SWP: styled text spans, output entries (lines, GMCP), session
 // descriptions and the SWP v1 wire messages (see docs/PROTOCOL.md).
 //
 // This package contains types and (un)marshalling only: no logic, no I/O.
@@ -22,10 +21,10 @@ import (
 // Version is the SWP protocol version.
 const Version = 1
 
-// DefaultPort is squatterd's default listen port.
+// DefaultPort is the default listen port of a "squatterd" kind server.
 const DefaultPort = 10327
 
-// DefaultTFPort is tf-squatterd's default listen port (docs/TF-SQUATTER.md).
+// DefaultTFPort is the relay's default listen port (kind "tf-squatterd").
 const DefaultTFPort = 10328
 
 // Server kinds announced in challenge/welcome.
@@ -172,7 +171,7 @@ func colorEq(a, b *Color) bool {
 const (
 	TLine = "line"
 	TGmcp = "gmcp"
-	TMsdp = "msdp" // tf-squatterd only
+	TMsdp = "msdp" // kind "tf-squatterd" only
 	// TControl is a control record (feature "notices" of the control model, docs/design/38): who
 	// took control from whom, when and why. A structured entry of its own, never line text, so a
 	// game cannot fake one. Only sent to a peer that agreed the feature.
@@ -196,12 +195,12 @@ type Line struct {
 	Kind    string `json:"kind"`
 	Spans   []Span `json:"spans"`
 	Prompt  bool   `json:"prompt,omitempty"`
-	// Gag marks a line TinyFugue would hide (tf-squatterd only).
+	// Gag marks a line TinyFugue would hide (kind "tf-squatterd" only).
 	Gag bool `json:"gag,omitempty"`
-	// Origin says who produced an echo line: "tf" or a deviceId (tf-squatterd only).
+	// Origin says who produced an echo line: "tf" or a deviceId (kind "tf-squatterd" only).
 	Origin string `json:"origin,omitempty"`
 	// Disp is the text TinyFugue will display after its triggers ran (hilites,
-	// substitutions); set only when it differs from Spans (tf-squatterd only).
+	// substitutions); set only when it differs from Spans (kind "tf-squatterd" only).
 	Disp []Span `json:"disp,omitempty"`
 	// Author says who sent an echoed line: the device name, or "local" for gtf's own terminal or a
 	// script. Only sent to peers that negotiated the gtf extension (feature "author"); gtf addition.
@@ -290,7 +289,7 @@ const (
 	EndConnectFailed   = "connect_failed"
 	EndClientQuit      = "client_quit"
 	EndSquatterStopped = "squatter_stopped"
-	// EndSquatterRestarted: the squatterd was restarted (squatterd reload) and could not carry this
+	// EndSquatterRestarted: the server was restarted and could not carry this
 	// connection over (a TLS connection to the game).
 	EndSquatterRestarted = "squatter_restarted"
 )
@@ -326,11 +325,11 @@ type SessionInfo struct {
 	// that predates them ignores them, and a holder that predates them omits them.
 	WorldID string `json:"worldId,omitempty"`
 	Temp    bool   `json:"temp,omitempty"`
-	// TF is set only by tf-squatterd.
+	// TF is set only by kind "tf-squatterd".
 	TF *TFInfo `json:"tf,omitempty"`
 }
 
-// TFInfo is the extra per-session state tf-squatterd reports.
+// TFInfo is the extra per-session state kind "tf-squatterd" reports.
 type TFInfo struct {
 	World            string `json:"world"`
 	Fg               bool   `json:"fg"`
@@ -349,7 +348,7 @@ type World struct {
 	TLS       bool   `json:"tls"`
 	TLSVerify string `json:"tlsVerify"` // "strict" | "insecure"
 	Encoding  string `json:"encoding"`  // "utf-8" (default) | "latin1"
-	// Ref names an existing world record on a tf-squatterd; Host/Port are then ignored.
+	// Ref names an existing world record on the server; Host/Port are then ignored.
 	Ref string `json:"ref,omitempty"`
 	// RefID is the holder's record id of an existing world (feature "ids"); when present it wins
 	// over Ref and over Host/Port. Fresh asks for another connection even when a live session of
@@ -403,16 +402,16 @@ const (
 	ErrSessionEnded  = "session_ended"
 	ErrRateLimited   = "rate_limited"
 	ErrInternal      = "internal"
-	// tf-squatterd additions.
+	// kind "tf-squatterd" additions.
 	ErrNotController = "not_controller"
 	ErrDenied        = "denied"
 	ErrBusy          = "busy"
 	ErrForbidden     = "forbidden"
 )
 
-// ---------------------------------------------------------------- tf-squatterd
+// ---------------------------------------------------------------- kind "tf-squatterd"
 
-// TFWorld is one TinyFugue world record as reported by tf-squatterd. The
+// TFWorld is one TinyFugue world record as reported by kind "tf-squatterd". The
 // password is never part of it: PassSet only says whether one is stored.
 type TFWorld struct {
 	Name    string `json:"name"`

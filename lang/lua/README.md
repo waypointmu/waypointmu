@@ -3,12 +3,7 @@
 The Lua 5.1 binding (gopher-lua). Design: `docs/design/07-lua-mudlet.md`; conversion step 4 of
 `docs/design/02-concurrency.md`.
 
-## Where it came from
-
-Moved from squatClientDaemon `pkg/lua` (at 7204097) with its tests and the example scripts
-(`testdata/`). squatClientDaemon keeps its own copy until it retires. This binding is the one wpmu uses today.
-
-## What changed in the move
+## Behaviour
 
 - **No lock.** The Runtime is loop-owned (core.Loop). `ExecInCallback` is gone: TF's `/lua`,
   reached from `wpmu.tf`, is an ordinary nested call sharing the outer call's budget.
@@ -19,7 +14,7 @@ Moved from squatClientDaemon `pkg/lua` (at 7204097) with its tests and the examp
 - **PCRE.** Trigger, alias and `wpmu.regex` patterns use go-pcre instead of Go's RE2:
   backreferences and lookaround work.
 - **Names.** The global is `wpmu`; `squat` is a **deprecated** alias of the same table so
-  squatClient scripts keep working. It will be removed in a later release.
+  older scripts keep working. It will be removed in a later release.
 - **Host** is split into `Output`, `World`, `Files` and `TF`, in lang/tf's style. `Files` is what
   the vfs package will implement; `TF` is satisfied by lang/tf without an import between them.
 

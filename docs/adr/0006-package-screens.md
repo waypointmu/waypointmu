@@ -5,7 +5,7 @@ Status: proposed (2026-12-08).
 ## Context
 
 The MUSH object editor is to be a QuickJS extension, not part of the client, and the owner requires it to be identical
-in function and appearance to the editor squatClient had built in. That editor is a React screen. The widget standard
+in function and appearance to the earlier built-in object editor, a React screen. The widget standard
 and `ui.Workspace` cannot reproduce it, so on the desktop this overrides the plan in design 11 to rebuild it from
 cairn widgets. (The terminal client still needs that; see "Not covered".)
 

@@ -6,9 +6,9 @@ package remote
 // as docs/design/38-control-and-observing.md reshapes it: per session exactly one controller and any
 // number of observers. The state machine is head/control; this file is its wire.
 //
-// Why "lock" and not "control": the name `control` is tf-squatterd's own control-model feature
+// Why "lock" and not "control": the name `control` is the older control-model feature
 // (wire.FeatureControl: control.get/set/state/pending). This feature is separate, lives in ext.head,
-// and an old peer, a plain peer of wpmu and tf-squatterd keep their answers unchanged.
+// and an old peer, a plain peer of wpmu and a "tf-squatterd" server keep their answers unchanged.
 //
 // To the engine (all need feature lock; a viewer is refused everything but query and keepalive):
 //

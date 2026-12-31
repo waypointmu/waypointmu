@@ -20,7 +20,7 @@ against the Evennia test game.
 | **An `ext.head` display (the GUI) across `/restart`** | **Lost.** The connection is adopted as plain SWP: `remote.Server.Welcome` runs only at handshake, so the new hub has no head for it. Its text keeps arriving but its widget trees, window layouts, status rows and notices stop, `model.get` is unanswered and its keys/acts/commands are refused. The CMCP screens, where a CMCP world's text pane lives, freeze or are rebuilt empty when the person reconnects. This is the owner's "loses the chat history on the forward link". |
 | Colour and links on the forward link | 24-bit and palette colours and the SGR attributes travel; **links never did** (`cellsToSpans` dropped the cell's link, and `proto.Span.Link` can only carry a URL or one command, not MXP menus, hints, prompt links or `<expire>`); overline and concealed were not representable. |
 | A display that detaches and re-attaches | Survives while the engine runs: replay from the squatter ring (20000 entries), `since` = last seq. The GUI itself keeps only 5000 lines per session in memory. |
-| Normal quit and start | **Nothing is kept** but the input history of the GUI's own engine. wpmu's squatter ring is memory-only (squatClientDaemon had a per-session `log.ndjson`; wpmu dropped it), wpmu's screens start empty, `/recall` history is gone. |
+| Normal quit and start | **Nothing is kept** but the input history of the GUI's own engine. wpmu's squatter ring is memory-only, wpmu's screens start empty, `/recall` history is gone. |
 | Squatter switched on mid-session | Seeds at most 2000 lines from each screen, all as "game", without links. |
 
 ## The store

@@ -2,7 +2,7 @@
 
 package engine
 
-// history.go: command history, carried over from squatClient (internal/app/history.go): kept per
+// history.go: command history: kept per
 // WORLD, persisted, searchable. It is the engine's, so a reconnect or a restart keeps it.
 
 import (
@@ -386,7 +386,7 @@ func (e *Engine) targetOf(r HistoryRef) histTarget {
 }
 
 // historyKey is the world key of a session: "w-"+the saved world id when it was opened from a
-// world, else "h-host:port" (squatClient's keys, so its history files carry over).
+// world, else "h-host:port" (imported history files use the same keys).
 func (s *session) historyKey() string {
 	if s.worldID != "" {
 		return "w-" + s.worldID
@@ -634,7 +634,7 @@ func (h *historyStore) markChecked(pair string) {
 	h.mergeChecked[pair] = true
 }
 
-// secretPatterns recognise input lines that carry a password (squatClientDaemon's secret.go).
+// secretPatterns recognise input lines that carry a password.
 // Group 1 is the harmless prefix; group 2 the secret.
 //
 //	connect <name> <password>     (also co/con/conn/create/cr..., name may be "quoted")

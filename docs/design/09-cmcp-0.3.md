@@ -439,7 +439,7 @@ One Go command (and a library the WaypointMU Client and wpmu embed) that game de
 | Command | Does |
 |---|---|
 | `wpmupkg init` | a starter package: manifest, `main.ts`, `tsconfig.json`, the types |
-| `wpmupkg build` | bundles with esbuild (embedded in squatClient today, carried into the WaypointMU Client) to ES2023 modules, external source maps, checks the manifest, the size and archive limits and the API version, writes the `.wpk` (tar + zstd) and prints its sha256 |
+| `wpmupkg build` | bundles with esbuild (embedded in the WaypointMU Client) to ES2023 modules, external source maps, checks the manifest, the size and archive limits and the API version, writes the `.wpk` (tar + zstd) and prints its sha256 |
 | `wpmupkg sign` | ed25519 signature over the hash; key rotation entries |
 | `wpmupkg verify` | what a client will check, offline |
 | `wpmupkg serve` | serves `/cmcp/v1/blob/<sha256>` for a local game, as `cmcp-host` does |
