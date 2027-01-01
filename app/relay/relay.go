@@ -129,7 +129,16 @@ type Options struct {
 	Dir      string // where relay.json is kept
 	Version  string // the application's version
 	Platform string // ios, android, ...
+
+	// Place, when set, names the relay for each new game, so that a player's games may be on
+	// different ones; a game already held goes back to the relay holding it without being asked
+	// about. as is what the player calls the world; avoid names relays that could not be reached a
+	// moment ago. With it SetAccount needs no address.
+	Place func(ctx context.Context, host string, port int, as string, avoid []string) (At, error)
 }
+
+// At is a relay: its name and its address.
+type At struct{ Name, URL string }
 
 // Client is the application's side of the hosted relay.
 type Client struct {
@@ -222,9 +231,12 @@ func (c *Client) SetAccount(relayURL, token string) error {
 	if token == "" {
 		return errors.New("a relay needs a sign-in token")
 	}
-	u, err := Address(relayURL)
-	if err != nil {
-		return err
+	u := ""
+	if relayURL != "" || c.o.Place == nil {
+		var err error
+		if u, err = Address(relayURL); err != nil {
+			return err
+		}
 	}
 	c.mu.Lock()
 	changed := c.token != token
@@ -359,7 +371,10 @@ func (c *Client) SignOut(ctx context.Context, all bool) (left []Place, err error
 			}
 		}()
 	}
-	relays := map[string]bool{base: true}
+	relays := map[string]bool{}
+	if base != "" {
+		relays[base] = true
+	}
 	for world, g := range games {
 		relays[g.URL] = true
 		if g.Session != "" && !open[world] && !done[g.Session] {
@@ -642,7 +657,14 @@ func (t *transport) Dial(ctx context.Context, _, _ string) (net.Conn, error) {
 		q.Set("join", "1")
 	}
 
-	ws, r, err := c.open(ctx, base, q, token)
+	var ws *websocket.Conn
+	var r reply
+	var err error
+	if resume || c.o.Place == nil {
+		ws, r, err = c.open(ctx, base, q, token)
+	} else {
+		ws, r, base, err = c.openPlaced(ctx, q, token, t)
+	}
 	if err != nil {
 		var re *Error
 		if resume && errors.As(err, &re) {
@@ -682,6 +704,42 @@ func (t *transport) Dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	c.saveLocked()
 	c.mu.Unlock()
 	return x, nil
+}
+
+// placedWait is how long the first relay given for a new game may take to answer.
+const placedWait = 12 * time.Second
+
+// openPlaced dials the relay the player is given for a new game, and once more elsewhere when that
+// one cannot be reached. What a relay itself answers is final.
+func (c *Client) openPlaced(ctx context.Context, q url.Values, token string, t *transport) (ws *websocket.Conn, r reply, base string, err error) {
+	var avoid []string
+	for try := range 2 {
+		at, perr := c.o.Place(ctx, t.host, t.port, t.world, avoid)
+		if perr != nil {
+			if err == nil {
+				err = perr
+			}
+			return nil, r, "", err
+		}
+		if base, perr = Address(at.URL); perr != nil {
+			return nil, r, "", perr
+		}
+		one, cancel := ctx, context.CancelFunc(func() {})
+		if try == 0 {
+			one, cancel = context.WithTimeout(ctx, placedWait) // leaves time for the other one
+		}
+		ws, r, err = c.open(one, base, q, token)
+		cancel()
+		if err == nil {
+			return ws, r, base, nil
+		}
+		var re *Error
+		if errors.As(err, &re) || ctx.Err() != nil {
+			return nil, r, "", err
+		}
+		avoid = append(avoid, at.Name)
+	}
+	return nil, r, "", err
 }
 
 func (c *Client) take(world string) {
