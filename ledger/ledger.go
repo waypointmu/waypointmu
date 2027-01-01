@@ -70,11 +70,26 @@ func Open(dir string) *Ledger {
 // Path is the file's path.
 func (l *Ledger) Path() string { return l.path }
 
-// Exists reports whether the file was there when last read.
+// Exists reports whether the file was there when last read, holding more than the record of what
+// ran (lastrun.go): that alone is no decision.
 func (l *Ledger) Exists() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return !l.mod.IsZero()
+	if l.mod.IsZero() {
+		return false
+	}
+	record := false
+	for k, v := range l.root {
+		if k == "version" {
+			continue
+		}
+		m, ok := v.(map[string]any)
+		if _, has := m[lastRunField]; !ok || !has || len(m) != 1 {
+			return true
+		}
+		record = true
+	}
+	return !record
 }
 
 // Corrupt reports whether the file could not be parsed when last read.
