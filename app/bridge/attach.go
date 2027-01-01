@@ -63,7 +63,7 @@ func (b *Bridge) openOnRelay(t app.ConnectTarget) (in engine.SessionInfo, ok boo
 		if via == "" {
 			via = saved.Via
 		}
-		w = proto.World{Name: saved.Name, Host: saved.Host, Port: saved.Port, TLS: saved.TLS}
+		w = proto.World{Name: saved.Name, Host: saved.Host, Port: saved.Port, TLS: saved.TLS, Type: saved.Type, GameType: saved.GameType}
 	}
 	if via == "" || via == "direct" || via == "relay" {
 		return in, false, nil

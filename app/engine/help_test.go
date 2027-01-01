@@ -76,6 +76,9 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range names {
+		if strings.HasPrefix(n, "~") {
+			continue // the library's own helpers, not typed
+		}
 		if n == "charset_menu" {
 			continue // for cairn-charset.tf, not typed; described on the /charset page (next help release)
 		}

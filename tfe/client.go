@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -341,6 +342,27 @@ func (in *Interp) AllocTempWorld(host, port, want string, ssl bool) (WorldInfo, 
 	}
 	w, _ := in.put(World{Name: want, Host: host, Port: port, SSL: ssl, Temp: true})
 	return w, nil
+}
+
+// DescribeTempWorld gives a temporary world the tf type and the game type it lacks. What it has stays,
+// and a world that is not temporary is left alone.
+func (in *Interp) DescribeTempWorld(name, tfType, gameType string) {
+	i := in.find(name)
+	if i < 0 || !in.worlds[i].Temp {
+		return
+	}
+	w := *in.worlds[i]
+	w.Opts = maps.Clone(w.Opts)
+	if w.Type == "" {
+		w.Type = tfType
+	}
+	if gameType != "" && w.Opts["game_type"] == "" {
+		if w.Opts == nil {
+			w.Opts = map[string]string{}
+		}
+		w.Opts["game_type"] = gameType
+	}
+	in.put(w)
 }
 
 // RemoveWorld deletes a world that is not in use.

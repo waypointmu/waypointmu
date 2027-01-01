@@ -348,6 +348,11 @@ type World struct {
 	// dropped by the client and ignored by the holder unless the holder announced "ids".
 	RefID string `json:"refId,omitempty"`
 	Fresh bool   `json:"fresh,omitempty"`
+	// Type and GameType describe a world given by Host and Port: the tf world type ("tiny.mush") and the
+	// kind of game ("rhostmush") the client has for it. The holder gives them to a record it makes for
+	// this request; a world it has saved keeps its own. Holders from before them ignore both.
+	Type     string `json:"type,omitempty"`
+	GameType string `json:"gameType,omitempty"`
 }
 
 // Caps are the capabilities a client advertises (announced to games via MTTS).
