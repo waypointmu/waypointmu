@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/waypointmu/gtfparser2/v2/bundle"
+	"github.com/waypointmu/gtfparser2/v2/lang"
 )
 
 // Mode is how a client starts: the graded start options (docs/design/08, "Errors and safe mode").
@@ -118,23 +121,45 @@ func (m Mode) Banner() []string {
 	return out
 }
 
-// LibID is the standard library's id in the registry and in libNeeds: cairn-gtf, WaypointMU's
-// library over the engine's own (tfe/gtflib).
+// LibID is the standard library's id in the registry and in libNeeds: cairn-gtf, which holds the
+// whole of it (the engine's gtflib and WaypointMU's parts over it). No program carries TF script.
 const LibID = "cairn-gtf"
 
-// entryNames are cairn-gtf's entry point, first one found: a release holds the bundle, a
-// waypointmu-libs checkout the script.
+// StdEntry is the file in that library's folder that loads the engine's part of it alone (gtflib's),
+// which is what the fixed order loads; the folder is %TFLIBDIR.
+const StdEntry = "stdlib.tf"
+
+// entryNames are cairn-gtf's entry point, first one found: a release holds the compiled bundle and
+// the sources, a waypointmu-libs checkout the sources. A bundle compiled for another instruction set
+// than this engine's is passed over for the sources.
 var entryNames = []string{LibID + ".gtfx", LibID + ".tf"}
 
 // EntryFile is the entry point in a folder, when it holds one that can be read.
 func EntryFile(dir string) (string, bool) {
 	for _, n := range entryNames {
 		p := filepath.Join(dir, n)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() && readable(p) == nil {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() && readable(p) == nil && runnable(p) {
 			return p, true
 		}
 	}
 	return "", false
+}
+
+// runnable says whether this engine can run p: any script, and a bundle of sources or of code of
+// its own instruction set.
+func runnable(p string) bool {
+	if !strings.HasSuffix(p, ".gtfx") {
+		return true
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return false
+	}
+	b, err := bundle.Parse(data)
+	if err != nil {
+		return true // not a readable bundle: loading it says why
+	}
+	return b.InstructionSet() == 0 || b.InstructionSet() == lang.InstructionSet
 }
 
 // Entry finds the entry point to load: --stdlib's file or folder, else cairn-gtf's. dir is the

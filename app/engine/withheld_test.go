@@ -47,8 +47,8 @@ func TestOldLibrariesAreNotLoaded(t *testing.T) {
 		if tflib != "" || cairn != "" || needs != "cairn-gtf mudlet-lua help" {
 			t.Errorf("%q: tf-lib %q, cairn-tf %q, needs %q", variant, tflib, cairn, needs)
 		}
-		if _, err := os.Stat(filepath.Join(data, "shipped", "gtflib", "stdlib.tf")); err != nil || libdir == "" || !strings.HasPrefix(std, "gtflib") {
-			t.Errorf("%q: the engine's library is not in use: %%TFLIBDIR %q, id %q, %v", variant, libdir, std, err)
+		if libdir == "" || !strings.HasPrefix(std, "gtflib") {
+			t.Errorf("%q: the engine's library is not in use: %%TFLIBDIR %q, id %q", variant, libdir, std)
 		}
 		e.Close()
 	}

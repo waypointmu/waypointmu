@@ -109,8 +109,7 @@ const Installed = "/usr/local/share/waypointmu/installed"
 
 // installed is Installed's folders and where each is in the system folder.
 var installed = map[string]string{"pkgs": "pkgs", "lib": "lib", "libs": "libs", "packages": "packages/library",
-	"shipped": "cache/shipped", "offers": "cache/offers",
-	"gtflib": "shipped/gtflib"}
+	"shipped": "cache/shipped", "offers": "cache/offers"}
 
 // ownFiles are the engine's own startup files at the top of the system folder, readable under Installed.
 var ownFiles = []string{"a11y-rules.tf", "clientrc", "common.rc", "gui.rc"}

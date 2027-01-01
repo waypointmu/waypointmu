@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -295,4 +296,14 @@ func TestWorldName(t *testing.T) {
 			t.Errorf("%+v: %q, want %q", in, got, want)
 		}
 	}
+}
+
+// No program carries TF script: where no cairn-gtf is installed, the tests run on the engine's own
+// gtflib, from the module go.mod names.
+func init() {
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/waypointmu/gtfparser2/v2").Output()
+	if err != nil {
+		panic(err)
+	}
+	testStdLib = filepath.Join(strings.TrimSpace(string(out)), "gtflib")
 }

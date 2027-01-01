@@ -2,9 +2,9 @@
 
 package engine
 
-// libs.go: the engine's standard library (gtflib, MIT) is part of the program (tfe/gtflib) and
-// loads at every start. The other script libraries live outside the binary (waypointmu ruling R6).
-// The client needs the
+// libs.go: no TF script is part of the program. The standard library is cairn-gtf, which holds the
+// engine's gtflib and WaypointMU's parts, and lives outside the binary like every script library
+// (waypointmu ruling R6). The client needs the
 // same libraries as wpmu and shares its library folder, ~/.wpmu/libs (recorded in
 // ~/.wpmu/libs.lock), so a library either program downloaded serves both. Each is a signed
 // release of waypointmu-libs listed in the WaypointMU registry; waypointmu/pkg checks the registry
@@ -34,7 +34,6 @@ import (
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
-	"github.com/waypointmu/waypointmu/tfe/gtflib"
 )
 
 // mudletLuaID is Mudlet's Lua library (lua_mode=mudlet).
@@ -47,7 +46,7 @@ const mudletLuaID = "mudlet-lua"
 // (mudlet.go offerMudletLua). The boot manages every one: /lib list, /lib install, the update
 // check of the installed ones and the decisions Preferences shows.
 var libNeeds = []pkg.Need{
-	{ID: boot.LibID, Range: "^0.1.0"},                  // cairn-gtf: WaypointMU's library over the engine's, the boot layer (boot.go)
+	{ID: boot.LibID, Range: "^0.2.0"},                  // cairn-gtf: the whole standard library and the boot layer (boot.go); 0.2 is the first that holds gtflib
 	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
 	// help: the help topics (helppkg.go). A floor, never a ceiling: the first help that documents every command of this client.
 	{ID: HelpLibID, Range: ">=" + HelpMinVersion},
@@ -371,29 +370,46 @@ func (e *Engine) fetchNeeds(ctx context.Context, needs []pkg.Need) ([]string, er
 	return done, nil
 }
 
+// ownLibName is the folder under lib/ holding a person's own files of the standard library.
+const ownLibName = "gtflib"
+
+// testStdLib is the standard library's folder when none is installed; only tests set it.
+var testStdLib string
+
 // stdLibDir is the folder of the engine's standard library: Options.TFLib, a developer's $GTFLIB,
-// else the copy the program carries, put in the data folder.
-func (e *Engine) stdLibDir() (string, error) {
+// else the installed cairn-gtf, which holds all of it. "" when it is not installed.
+func (e *Engine) stdLibDir() string {
 	if e.o.TFLib != "" {
-		return e.o.TFLib, nil
+		return e.o.TFLib
 	}
 	if d := pkg.Override(e.data, "GTFLIB"); d != "" {
-		return d, nil
+		return d
 	}
-	return gtflib.Install(e.data)
+	holds := func(d string) bool {
+		_, err := os.Stat(filepath.Join(d, boot.StdEntry))
+		return err == nil
+	}
+	if d := e.cairnDir(); d != "" && holds(d) {
+		return d
+	}
+	// a developer's cairn-gtf folder holds WaypointMU's parts only
+	if f, ok := newLibs(e.data, "").Find(needFor(boot.LibID)); ok && holds(f.Dir) {
+		return f.Dir
+	}
+	return testStdLib
 }
 
 // useStdLib makes dir the standard library's folder, %TFLIBDIR. A person's own files of the library
 // (~/.wpmu/lib/gtflib/) are looked for before it, file by file.
 func (e *Engine) useStdLib(dir string) {
 	e.libDir = dir
-	search := []string{e.named(filepath.Join(e.data, "lib", gtflib.Name)), e.named(dir)}
+	search := []string{e.named(filepath.Join(e.data, "lib", ownLibName)), e.named(dir)}
 	e.in.SetLibDirs(append(search, e.in.LibDirs()...), e.named(dir))
 	e.in.SetVar("TFLIBDIR", e.named(dir))
 }
 
 func (e *Engine) loadStdlib(dir string) {
-	std := filepath.Join(dir, gtflib.Entry)
+	std := filepath.Join(dir, boot.StdEntry)
 	if _, err := os.Stat(std); err == nil {
 		if !e.phone() { // a phone's first screen names no folders
 			e.echo("% Loading commands from " + e.named(std) + ".")

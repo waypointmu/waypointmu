@@ -100,8 +100,8 @@ type Options struct {
 	// package's key (lower case, without "c/waypointmu/") and answers the version the build carries and whether the
 	// package is managed. nil, the default: nothing is managed and nothing changes.
 	Managed func(key string) (version string, managed bool)
-	// TFLib is another standard library folder (holding stdlib.tf); "" uses the one the program
-	// carries (libs.go).
+	// TFLib is another standard library folder (holding stdlib.tf); "" uses the installed
+	// cairn-gtf (libs.go).
 	TFLib string
 	// NoRC skips the startup files (~/.wpmurc, ~/.wpmu/clientrc).
 	NoRC bool
@@ -512,10 +512,10 @@ func (e *Engine) rearm() {
 
 func (e *Engine) loadLibrary() {
 	e.banner()
-	if dir, err := e.stdLibDir(); err != nil {
-		e.echo("% The standard library could not be put in place: " + err.Error())
-	} else {
+	if dir := e.stdLibDir(); dir != "" {
 		e.useStdLib(dir)
+	} else if !e.safeMode() {
+		e.echo("% The standard library (" + boot.LibID + ") is not installed, so commands are missing: /fetch_libs gets it; then start again.")
 	}
 	e.in.SetVar("wpmu_verbose_start", onBit(e.o.VerboseStart))
 	e.in.SetVar("HOME", e.named(e.o.Home))
