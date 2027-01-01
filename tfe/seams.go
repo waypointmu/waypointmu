@@ -295,9 +295,15 @@ func (s seams) Sockets() ([]engine.Socket, bool) {
 		if fgID != "" && f.ID != "" {
 			current = f.ID == fgID
 		}
+		// the engine counts a socket with unseen lines in nactive() and "(Active:n)": only a background
+		// world's are, not the lines the foreground one is holding at More
+		unseen := 0
+		if f.Active {
+			unseen = f.NewLines
+		}
 		out = append(out, engine.Socket{Label: f.Label, World: f.sessionName(), Connected: f.State == SockConnected, TLS: f.SSL,
 			State: state, Host: f.Host, Port: f.Port, Address: f.Addr, LoggedIn: f.Login,
-			Current: current, Unseen: f.NewLines, Idle: since(f.LastRecv),
+			Current: current, Unseen: unseen, Idle: since(f.LastRecv),
 			SendIdle: since(f.LastSend), Sent: !f.LastSend.IsZero()})
 	}
 	return out, true
