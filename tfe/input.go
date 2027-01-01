@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser2/engine"
-	"github.com/waypointmu/gtfparser2/perm"
+	"github.com/waypointmu/gtfparser2/v2/engine"
+	"github.com/waypointmu/gtfparser2/v2/perm"
 )
 
 // InputBuffer is the line being typed.

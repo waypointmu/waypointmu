@@ -5,7 +5,7 @@ package tfe
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/v2/engine"
 )
 
 // queue runs work through the engine's queue, the only way a script may /await. It reports false

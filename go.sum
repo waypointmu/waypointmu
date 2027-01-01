@@ -56,8 +56,8 @@ github.com/waypointmu/go-pcre v0.1.1 h1:4nLQkYCbTA9kjSGFtr8gLm6tSCxYKq4CGIYwgybY
 github.com/waypointmu/go-pcre v0.1.1/go.mod h1:MZgkU/rIF15sOFDcFOJrb2ZCIBjcV+JEN7Q4Ld/G82A=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462 h1:pCvHCvFyLxqmdm3T19x7HTTM+a+PS6MtcXQbE+kRtI0=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462/go.mod h1:tL0buUP/XQ1MxJy6RYgkOS3UDdkEQKInjtktD9ty8So=
-github.com/waypointmu/gtfparser2 v0.1.3 h1:AXzSk/LUBv7FyXb/twdG9K1o0J1QOEDSugCd8uwxEnQ=
-github.com/waypointmu/gtfparser2 v0.1.3/go.mod h1:huUfmNX2YWSnUIa+/iMGUkFxk77TuxrF0gpN9EUswyI=
+github.com/waypointmu/gtfparser2/v2 v2.0.0 h1:7e/zlthlwAr7f/ZLyofSadoy1SH/R73g1xiJ9quAjCs=
+github.com/waypointmu/gtfparser2/v2 v2.0.0/go.mod h1:MPPjIcNRrl1jFXAayz1LFLlLeBjKHLs2/wp2NaH4R/Y=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 golang.org/x/crypto v0.61.0 h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU=

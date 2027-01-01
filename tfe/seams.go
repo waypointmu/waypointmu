@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/waypointmu/gtfparser2/engine"
-	"github.com/waypointmu/gtfparser2/lang"
+	"github.com/waypointmu/gtfparser2/v2/engine"
+	"github.com/waypointmu/gtfparser2/v2/lang"
 )
 
 // seams is the engine's view of the application.

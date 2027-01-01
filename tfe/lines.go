@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/v2/engine"
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }

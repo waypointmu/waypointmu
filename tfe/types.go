@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/v2/engine"
 )
 
 // Script values and hook events are the engine's own.

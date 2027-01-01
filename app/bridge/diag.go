@@ -58,7 +58,7 @@ func (b *Bridge) diagnostics() map[string]func(json.RawMessage) (any, error) {
 			if d.Parser == "" { // a build that stamped nothing: what the module list says
 				if bi, ok := debug.ReadBuildInfo(); ok {
 					for _, dep := range bi.Deps {
-						if dep.Path == "github.com/waypointmu/gtfparser" || dep.Path == "github.com/waypointmu/gtfparser2" {
+						if dep.Path == "github.com/waypointmu/gtfparser" || dep.Path == "github.com/waypointmu/gtfparser2/v2" {
 							d.Parser = dep.Version
 						}
 					}

@@ -5,7 +5,7 @@ package tfe
 import (
 	"slices"
 
-	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/v2/engine"
 )
 
 // SaveWorldPasswords has /saveworld write instead for a world's password where ok: a password the

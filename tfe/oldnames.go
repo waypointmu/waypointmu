@@ -6,8 +6,8 @@ package tfe
 import (
 	"strconv"
 
-	"github.com/waypointmu/gtfparser2/engine"
-	"github.com/waypointmu/gtfparser2/perm"
+	"github.com/waypointmu/gtfparser2/v2/engine"
+	"github.com/waypointmu/gtfparser2/v2/perm"
 )
 
 // The engine has neutral names only. These give them the names that players' scripts and

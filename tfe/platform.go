@@ -6,7 +6,7 @@ package tfe
 import (
 	"runtime"
 
-	"github.com/waypointmu/gtfparser2/engine"
+	"github.com/waypointmu/gtfparser2/v2/engine"
 )
 
 // SetKeyboard fills the platform variables of a phone or tablet. Scripts hear a change (KEYBOARD),

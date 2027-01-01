@@ -15,7 +15,7 @@ import (
 
 // The copy carried is the gtflib of the engine this module is built with.
 func TestCopyMatchesEngine(t *testing.T) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/waypointmu/gtfparser2").Output()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/waypointmu/gtfparser2/v2").Output()
 	dir := strings.TrimSpace(string(out))
 	if err != nil || dir == "" {
 		t.Skip("the engine's source folder is not known:", err)
