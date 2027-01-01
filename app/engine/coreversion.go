@@ -14,7 +14,7 @@ var CoreStamp string
 
 // lastRelease is the engine's latest tag, for a build of a local checkout that stamps nothing (a test
 // fails when it falls behind the tags).
-const lastRelease = "0.4.18"
+const lastRelease = "0.4.21"
 
 var (
 	described = regexp.MustCompile(`-\d+-g[0-9a-f]+(-dirty)?$|-dirty$`)
